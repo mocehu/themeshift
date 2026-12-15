@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Fixed jagged icon curves: the canvas no longer uses the icon as a paste mask (which squared alpha and collapsed antialiasing); large reductions now use area averaging instead of ringing Lanczos.
 - HONOR browser mapping now accepts both Xiaomi browser packages (`com.android.browser`, `com.miui.browser`) for the target `com.honor.browser`.
 - Removed the incorrect Mi Home → HONOR MagicHome (`com.hihonor.magichome`) alias.
+- Added Xiaomi Music (`com.miui.player`) mappings to HONOR Music (`com.hihonor.music`, `com.hihonor.cloudmusic`), and kept Mi Home (`com.xiaomi.smarthome`) under its own package instead of dropping it.
 
 ## [1.1.0] - 2026-11-01
 

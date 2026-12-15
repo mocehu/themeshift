@@ -83,8 +83,20 @@ class ShippedMappingTest(unittest.TestCase):
     def test_mi_home_is_not_alias_for_magic_home(self) -> None:
         mapping = self.mapping()
         self.assertNotIn("com.hihonor.magichome", mapping.system_app_map)
-        sources = {candidate for candidates in mapping.system_app_map.values() for candidate in candidates}
-        self.assertNotIn("com.xiaomi.smarthome", sources)
+        self.assertNotIn(
+            "com.xiaomi.smarthome",
+            mapping.system_app_map.get("com.hihonor.magichome", []),
+        )
+        self.assertEqual(
+            mapping.system_app_map["com.xiaomi.smarthome"],
+            ["com.xiaomi.smarthome"],
+            "Mi Home must keep its own package instead of targeting MagicHome",
+        )
+
+    def test_music_is_mapped_to_honor_music_packages(self) -> None:
+        mapping = self.mapping()
+        self.assertEqual(mapping.system_app_map["com.hihonor.music"], ["com.miui.player"])
+        self.assertEqual(mapping.system_app_map["com.hihonor.cloudmusic"], ["com.miui.player"])
 
 
 class PackageMapValidationTest(unittest.TestCase):

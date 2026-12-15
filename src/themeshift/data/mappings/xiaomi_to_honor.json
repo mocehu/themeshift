@@ -58,6 +58,9 @@
     "com.hihonor.android.FMRadio": ["com.miui.fmradio", "com.miui.fm"],
     "com.hihonor.hncloud": ["com.xiaomi.mimobile"],
     "com.hihonor.wallet": ["com.mipay.wallet"],
+    "com.hihonor.music": ["com.miui.player"],
+    "com.hihonor.cloudmusic": ["com.miui.player"],
+    "com.xiaomi.smarthome": ["com.xiaomi.smarthome"],
     "com.honor.browser": ["com.android.browser", "com.miui.browser"],
     "com.hihonor.youku.video": ["com.miui.video", "com.miui.videoplayer"]
   },

@@ -124,7 +124,7 @@ class EndToEndTest(unittest.TestCase):
                     self.assertEqual(len(inner.namelist()), 24)
             self.assertEqual(digests[0], digests[1])
 
-    def test_honor_browser_is_mapped_and_mi_home_is_not(self) -> None:
+    def test_honor_apps_and_mi_home_are_mapped_as_expected(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             mtz = build_fake_mtz(
@@ -132,6 +132,7 @@ class EndToEndTest(unittest.TestCase):
                 icons={
                     "com.miui.browser": solid_png_bytes(),
                     "com.android.browser": solid_png_bytes(),
+                    "com.miui.player": solid_png_bytes(),
                     "com.xiaomi.smarthome": solid_png_bytes(),
                 },
             )
@@ -141,8 +142,11 @@ class EndToEndTest(unittest.TestCase):
             with zipfile.ZipFile(out) as outer, zipfile.ZipFile(io.BytesIO(outer.read("icons"))) as icons:
                 names = set(icons.namelist())
             self.assertIn("com.honor.browser.png", names)
+            self.assertIn("com.hihonor.music.png", names)
+            self.assertIn("com.hihonor.cloudmusic.png", names)
+            self.assertIn("com.xiaomi.smarthome.png", names)
             self.assertNotIn("com.hihonor.magichome.png", names)
-            self.assertNotIn("com.xiaomi.smarthome.png", names)
+            self.assertNotIn("com.miui.player.png", names)
 
     def test_cli_switches_non_utf8_streams_to_utf8(self) -> None:
         # Windows consoles default to a legacy codec; Chinese output must not crash.
