@@ -1,0 +1,161 @@
+# ThemeShift Android 客户端
+
+使用 Flutter 编写的 **本地离线** 客户端：在 Android 手机上直接完成小米 `.mtz` 图标主题到荣耀 `.hnt` 图标包的转换。界面与全部业务逻辑都在设备本地运行，**不连接服务器，也不申请 `INTERNET` 权限**。
+
+当前内置方向与 Python 核心保持一致：`Xiaomi / MIUI .mtz → HONOR .hnt`，仅迁移图标与已登记的动态图标资源。
+
+<p align="center">
+  <img src="../docs/screenshots/mobile-workbench.png" width="260" alt="选择主题与方向">
+  <img src="../docs/screenshots/mobile-settings.png" width="260" alt="图标设置">
+  <img src="../docs/screenshots/mobile-task-result.png" width="260" alt="本地转换结果">
+</p>
+
+<p align="center">
+  <img src="../docs/screenshots/mobile-task-artifacts.png" width="260" alt="自检、分享与另存">
+  <img src="../docs/screenshots/mobile-task-running.png" width="260" alt="本地转换进度">
+  <img src="../docs/screenshots/mobile-capabilities.png" width="260" alt="平台能力">
+</p>
+
+## 功能
+
+- **三步工作台**：选择 `.mtz` 与转换方向 → 调整图标边距、主题信息、只分析模式 → 本地转换与结果。
+- **真正的本地业务**：Dart 移植了现有转换核心，包括 MTZ 读取、包名映射、图标归一化、动态资源映射、荣耀描述文件、四张预览图、`.hnt` 打包和输出回读自检。
+- **不联网**：正式 APK 不申请 `INTERNET` 权限；只有点击“前往 mtztheme.com”时才由系统浏览器打开外部链接。
+- **可验证**：输出后自动校验画布尺寸、安全区越界、预览图尺寸、描述文件 LF/无 BOM、`extraContentFlag` 与 ZIP 的 DOS 属性。
+- **本机任务记录**：只保留最近 5 个成功历史任务；中断的转换会被标记为失败并说明原因。
+- **分享 / 另存**：输出先保存在应用专属目录，通过系统分享面板保存到文件管理器、网盘或发送给主题管理器。
+- **安全边界**：读取前检查 ZIP 路径、条目数、压缩比、解压大小、加密标志与 ZIP64 扩展字段；图片在解码前检查声明尺寸。通过 `content://` 选择的文件按 128 MB 上限流式复制到应用临时缓存，关闭、替换文件或任务结束后清理。
+
+## 界面风格
+
+客户端统一使用 [Forui](https://pub.dev/packages/forui) 0.25.0 的 `FTheme.neutral.light.touch` 主题：配色、字体、圆角、控件和反馈都来自这一套内置主题，项目内不再维护自定义色板、`TextStyle` 或 Material 组件样式。`MaterialApp` 只负责本地化、启动与承载 `FTheme`，不设置自定义 `ThemeData`。
+
+页面直接组合 Forui 的 `FScaffold`、`FHeader`、`FBottomNavigationBar`、`FButton`、`FCard`、`FAlert`、`FTextField`、`FSlider`、`FSelect`、`FAccordion`、`FSheet`、`FDialog` 等组件；`lib/ui/widgets/forui_common.dart` 仅保留与业务文案绑定的布局组合（页头、信息提示、页脚等），不定义颜色或文字样式。
+
+## 安装
+
+- 系统要求：Android 7.0+（API 24），支持 `arm64-v8a`、`armeabi-v7a`、`x86_64`。
+- 工作区内已构建的 APK：`dist/ThemeShift-Android-1.2.0.apk`（`com.themeshift.client`，`versionName 1.2.0`）。
+- 安装方式：把 APK 复制到手机后允许“安装未知应用”，或连接设备后运行：
+
+```powershell
+adb install -r dist/ThemeShift-Android-1.2.0.apk
+```
+
+> 当前交付 APK 使用 Android 调试证书签名，用于直接侧载安装；上架应用商店前请配置自己的正式签名。详见下方“构建与签名”。
+
+## 使用流程
+
+1. **选择源主题**：点“从设备选择文件”，选择原始小米 `.mtz`。客户端会先检查扩展名、空文件、128 MB 上限与 ZIP 容器签名。
+2. **确认方向**：当前内置 `Xiaomi / MIUI → HONOR .hnt`。点“下一步：图标设置”。
+3. **图标设置**：
+   - 拖动“图标边距”滑块（0–72 px，默认 10 px），实时预览内容区变化。
+   - 可选填写主题名称、英文名称、设计师、版本号、中英文简介；留空沿用源主题信息。
+   - 可打开“只分析，不生成主题包”，只查看映射统计和警告；图标边距仍会校验，但不会执行目标图像归一化与输出自检。
+4. **开始移植**：转换在后台 isolate 中执行，可切到其他页面；完成后“当前任务”显示统计、自检、警告与输出文件。
+5. **分享 / 另存**：主题包与映射报告分别通过系统分享面板导出；“新建任务”会把成功任务收进历史记录。导出文件名只使用 ASCII 字符：主题包为 `<标题片段>_honor_icons.hnt`，映射报告为 `<标题片段>_honor_icon_mapping.txt`；标题片段取自标题中的 ASCII 字母、数字与 `.`、`-`、`_`，没有可用字符时使用 `theme`（包内及界面显示的中文主题名不受影响）。
+6. **清理**：在“当前任务”中清理任务文件会删除应用专属目录中的输出与记录，需二次确认。
+
+## 本地数据与隐私
+
+- 应用数据位于系统分配给本应用的文档目录下：`ThemeShift/jobs/<任务编号>/artifacts/`、`ThemeShift/last_job.json` 与 `ThemeShift/history/`。
+- 输入文件由系统文件选择器授权读取；没有云同步、账号、统计 SDK 或第三方上传服务。仅当系统只提供 `content://` 句柄时，文件才会复制到应用临时目录的 `themeshift-picked/` 缓存（含 128 MB 大小上限）；直接文件路径不会被复制。应用启动、替换选择、移除文件、转换结束或清理任务时会删除应用拥有的缓存副本。
+- 输出只保存在本机，直到你主动清理或卸载应用。
+- 权限：正式包只包含 AndroidX 自动生成的 `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`，**不包含网络、存储、相机、通讯录等权限**。调试包额外包含 `INTERNET`，仅用于 Flutter 热重载/调试，不会出现在 release APK 中。
+- `mtztheme.com` 是第三方素材站点；客户端仅在你主动点击时通过系统浏览器打开，不读取、不上传任何文件。
+
+## 构建与签名
+
+环境：Flutter 3.44+（Dart 3.12）、Android SDK Platform 36、JDK 17+。在 `client/` 目录：
+
+```powershell
+flutter pub get
+flutter build apk --release
+```
+
+产物位于 `build/app/outputs/flutter-apk/app-release.apk`。
+
+### 路径包含中文时
+
+Android Gradle Plugin 与 Dart AOT 快照器在 Windows 上对非 ASCII 路径存在限制。项目已加入 `android.overridePathCheck=true`，但 AOT 编译仍可能因中文工作区路径失败。此时可把 `client/` 复制到纯 ASCII 路径后构建，或直接使用仓库根目录脚本：
+
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/build_android.ps1
+```
+
+脚本会复制到 ASCII 临时目录、构建 release APK 并复制到 `dist/ThemeShift-Android-1.2.0.apk`。需要代理时可传入 `-ProxyUrl http://127.0.0.1:7890`。
+
+### 正式签名
+
+模板默认在 `android/app/build.gradle.kts` 的 release 构建中使用 debug 签名，便于本地安装。发布前请生成自己的 keystore，并按 [Flutter 签名文档](https://docs.flutter.dev/deployment/android#sign-the-app) 配置 `signingConfigs.release`，不要把 keystore 或密码提交到仓库。
+
+## 测试与验证
+
+```powershell
+cd client
+dart analyze lib test tool
+flutter test
+```
+
+- `test/converter_test.dart`：真实夹具端到端转换、边距、元数据覆盖、动态资源、目录回退、错误输入、确定性。
+- `test/core_fixes_test.dart`：半透明图标缩放、文件选择流式缓存限额/失败清理，以及跨平台原子替换的文件语义。
+- `test/controller_test.dart`：表单状态、离线转换流程、只分析、失败持久化、重启恢复、历史与清理。
+- `test/zip_safety_test.dart`：DOS ZIP 写入、路径/条目/压缩比/加密检查，以及中央目录 ZIP64 大小与偏移解析。
+- `test/widget_test.dart`：工作台流程、360×800 小屏无溢出、关于面板、运行/失败状态。
+- `test/golden_test.dart`：390×844@2x 截图回归；仅在 Windows 且存在微软雅黑（`msyh.ttc`，回退 `simhei.ttf`）/ Material 图标字体时运行，其他环境自动跳过。测试把系统字体注册到 Forui 的默认字体族、并从 `forui_assets` 加载图标字体，应用本身仍使用未经修改的内置主题。截图输出到 `docs/screenshots/mobile-*.png`。
+
+此外已用 Python 的 `zipfile` + Pillow 对 Dart 引擎输出做过独立复核，并与 Python `MigrationService` 对同一夹具的映射统计、产物条目、图标边界、预览图尺寸和自检结果对照一致。
+
+## 本地转换引擎
+
+```
+lib/
+├── main.dart                     应用入口：加载内置映射、创建控制器
+├── app.dart                      Forui 中性主题、MaterialApp 与启动页
+├── core/
+│   ├── converter.dart            本地转换主流程、MTZ 读取、HONOR 写入、回读自检
+│   ├── mapping.dart              包名/动态资源映射（JSON 驱动）
+│   ├── imaging.dart              有界解码、图标归一化、预览网格
+│   ├── zip_safety.dart           有界 ZIP 读取与 DOS 兼容 ZIP 写入
+│   ├── models.dart               数据模型与平台能力
+│   ├── naming.dart               文件名清理与 Windows 设备名保护
+│   ├── conversion_runner.dart    isolate 后台执行
+│   ├── file_gateway.dart         文件选择、应用存储、系统分享、外部链接
+│   └── theme_shift_controller.dart  离线状态机、任务持久化、历史记录
+└── ui/                           工作台、任务、平台能力与 Forui 布局组件
+```
+
+### 处理流程
+
+1. **读取**：校验输入大小/扩展名/ZIP 签名；预检外层与 `icons` 内层 ZIP；解析 `description.xml` 元数据；收集 `res/drawable*` 静态图标与 `dynamic_icons` 资源（支持 `icons` 内层包或 `icons/` 目录，以及非标准目录回退扫描）。
+2. **映射**：按内置 `assets/mappings/xiaomi_to_honor.json` 做有向系统应用映射、第三方直通、跳过未匹配系统项，并按登记表转换动态资源；同一源图标可映射到多个目标包。
+3. **归一化**：有界解码 PNG；按最长边等比缩小到内容区（不放大）；小倍率使用三次插值，超过 3.5 倍缩小使用区域平均；含透明通道的图标先预乘 alpha、缩放后再还原直通 alpha，避免把透明像素里的隐藏 RGB 混入边缘形成暗边；最后在透明 192×192 画布上居中叠加。
+4. **写出**：生成 `description.xml`（UTF-8 无 BOM、LF）、内层 `icons` ZIP、四张 JPEG 预览（510×345、640×640、1080×2160×2）、外层 `.hnt`；ZIP 使用固定时间戳、MS-DOS 来源与 DOS 属性，父目录显式写入。导出的 `.hnt` 与 `.txt` 文件名使用纯 ASCII 的标题片段与英文后缀，避免系统分享面板或外部应用无法处理中文文件名。
+5. **自检**：重新打开产物，校验内层 PNG 画布/安全区、预览图尺寸、描述文件格式与 `extraContentFlag`、外层与内层 ZIP 条目的实际 DOS 属性；缺少 `icons` 也判定失败；不通过则不发布输出。
+6. **持久化**：主题包与映射报告先写入暂存目录，预检目标后备份旧文件，再分别用 rename 替换；失败会尽力恢复备份并清理暂存目录。`last_job.json` 与 `history/<id>.json` 也通过临时文件加替换写入。注意发布的是两个文件，各自原子替换，**不是主题与报告的整体事务**；平台拒绝覆盖已有文件时，Windows 上会先用备份文件移开旧目标再替换。清理时删除对应任务目录。
+
+### 与 Python 核心的差异
+
+Dart 引擎是独立移植，产物结构、包名映射、统计、安全区边界与自检项目与 Python 核心对齐，但**不是逐字节相同**：
+
+- 图像重采样使用 `package:image` 的三次插值/区域平均，对应 Python Pillow 的 Lanczos/BOX；JPEG 编码器也不同，预览图像素与文件大小会有差异。
+- Dart 端解压总量上限为 512 MiB（Python Web 为每层 1 GiB）；单个输入文件上限仍为 128 MiB。
+- `description.xml` 支持 UTF-8（含 BOM）、UTF-16 LE/BE 与 Latin-1 回退；未内置 GB18030 转码。极少数旧主题若用 GBK 编码的描述文件，元数据可能无法正确读取。
+- 客户端不提供 CLI 的 `--packages`、`--modules` 与任意路径输出；只暴露移动端需要的图标边距、元数据、只分析与清理/分享能力。
+- 仅保留最近一个当前任务与 5 个成功历史任务，不实现服务端多任务队列或过期清理。
+- 图标缩放、文件缓存与输出发布能防止常见失败下的半成品；但磁盘损坏、备份清理失败或同一目录被外部程序并发修改时，仍可能留下备份/临时文件，需要手动检查释放空间。
+
+### 已知限制
+
+- 只支持 `Xiaomi / MIUI .mtz → HONOR .hnt` 的图标方向；反向与其他品牌尚未实现。
+- 不迁移壁纸、锁屏、字体、状态栏或系统 UI；动态图标只转换登记表中的资源，不保证动态行为等价。
+- 输出通过系统分享面板导出，不会自动写入公共 `Downloads` 目录（Android 分区存储下由用户选择保存位置）。
+- 正式包不联网；调试包因 Flutter 工具需要带 `INTERNET` 权限。
+
+## 免责声明
+
+ThemeShift 是非官方工具，与小米、荣耀无隶属关系；相关商标归各自权利人。仓库不附带主题美术素材。使用、分发移植后的主题前，请自行确认原始素材授权。
+
+## License
+
+[MIT](../LICENSE)

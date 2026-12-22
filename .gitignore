@@ -33,3 +33,6 @@ outputs/
 
 # Keep sample inputs that are intentionally small and textual
 !examples/**/*.json
+
+# Keep the tiny synthetic Flutter client fixtures used by tests
+!client/test/fixtures/*.mtz

@@ -1,13 +1,14 @@
 # ThemeShift / 主题移植
 
-跨品牌手机主题移植工具，提供 **CLI** 与 **本地 Web 工作台**。当前实际支持把**小米 `.mtz` 的图标**移植为**荣耀 `.hnt`**；多品牌双向适配架构已准备好，但反向转换和其他品牌尚未实现。
+跨品牌手机主题移植工具，提供 **CLI**、**本地 Web 工作台**与**本地离线 Android 客户端（Flutter）**。当前实际支持把**小米 `.mtz` 的图标**移植为**荣耀 `.hnt`**；多品牌双向适配架构已准备好，但反向转换和其他品牌尚未实现。
 
 > 本项目是非官方工具，与小米、荣耀无隶属关系。仓库不附带任何主题素材。锁屏、壁纸、字体和系统界面目前不迁移。
 
 ## 特性
 
 - **轻量 Web**：Python + FastAPI / Uvicorn 后端，原生 HTML/CSS/JavaScript 前端；无 Node 构建链、数据库、Redis、Celery 或外部 CDN。
-- **共用业务核心**：CLI 与 Web 调用同一 `MigrationService`，避免两套转换逻辑。
+- **离线 Android 客户端**：Flutter 界面 + 纯 Dart 本地转换引擎；界面统一使用 Forui 的 neutral light touch 内置主题，不维护自定义样式；不连接服务器、不申请 `INTERNET` 权限，直接在设备上完成 MTZ 解析、映射、图像归一化、HNT 打包、回读自检与分享导出。
+- **共用业务核心**：CLI 与 Web 调用同一 `MigrationService`，避免 Python 侧两套转换逻辑；Android 客户端另有与规范对齐的离线 Dart 移植（见[客户端文档](client/README.md)）。
 - **可扩展品牌**：版本化平台档案可同时注册读取器与写出器，显式声明模块能力和方向映射；兼容原 v1 档案。
 - **可扩展中间模型**：版本化 IR、模块资源槽与 `ModuleTransformer` 接口为后续壁纸等模块预留边界，不盲目直通未知资源。
 - **保留图标功能**：系统包名映射、第三方直通、登记的动态资源、`192×192` / `172×172` 安全区及四张荣耀预览图。
@@ -18,6 +19,20 @@
 
 ## 界面预览
 
+### Android 客户端
+
+| ① 文件与方向 | ② 图标设置 | ③ 本地结果 |
+| --- | --- | --- |
+| ![选择源主题并确认方向](docs/screenshots/mobile-workbench.png) | ![调整图标边距与主题信息](docs/screenshots/mobile-settings.png) | ![本地转换统计与自检](docs/screenshots/mobile-task-result.png) |
+
+![运行中的本地任务](docs/screenshots/mobile-task-running.png)
+![自检与分享导出](docs/screenshots/mobile-task-artifacts.png)
+![离线平台能力](docs/screenshots/mobile-capabilities.png)
+
+<sub>Android 截图由 Flutter golden 测试在 390×844@2x 逻辑尺寸下生成，使用合成测试素材与固定演示时间。</sub>
+
+### 本地 Web 工作台
+
 | ① 文件与方向 | ② 图标设置 |
 | --- | --- |
 | ![选择源主题并确认来源与目标平台](docs/screenshots/web-upload.png) | ![调整图标边距与主题信息](docs/screenshots/web-settings.png) |
@@ -27,6 +42,40 @@
 <p align="center"><img src="docs/screenshots/web-mobile.png" width="340" alt="移动端布局"></p>
 
 <sub>截图由 Playwright 在本地服务上生成，使用合成测试素材。</sub>
+
+## Android 客户端（本地离线）
+
+客户端源码位于 [client/](client/README.md)，使用 Flutter 3.44 / Dart 3.12。界面统一使用 Forui 的 `FTheme.neutral.light.touch` 内置主题，配色、字体、控件与反馈均来自该主题，不维护自定义配色或文字样式。界面包含“工作台 / 当前任务 / 平台能力”三个标签，支持：
+
+- 选择 `.mtz`、校验扩展名/大小/ZIP 签名、确认 `Xiaomi / MIUI → HONOR .hnt` 方向；
+- 图标边距 0–72 px 滑块与实时内容区预览、主题元数据覆盖、只分析模式；
+- 在后台 isolate 中执行本地转换，显示阶段、百分比、映射统计、自检与警告；
+- 半透明图标采用预乘 alpha 缩放避免暗边；文件选择缓存有大小上限与失败清理，输出先暂存并带失败回滚保护；
+- 通过系统分享面板导出主题包与映射报告，保留最近 5 个历史任务，支持清理与中断恢复提示。
+
+**完全离线**：release APK 不包含 `INTERNET` 权限，也不需要启动 Python 服务。只有主动点击 `mtztheme.com` 素材入口时才会调用系统浏览器。
+
+工作区提供可直接侧载安装的 APK（Android 7.0+，`com.themeshift.client` 1.2.0，当前使用调试证书签名）：
+
+```powershell
+adb install -r dist/ThemeShift-Android-1.2.0.apk
+```
+
+从源码构建与测试（在 `client/` 目录）：
+
+```powershell
+flutter pub get
+flutter test
+flutter build apk --release
+```
+
+如果 Windows 工作区路径含中文，AOT 编译可能失败；可使用 ASCII 路径构建脚本（复制到 ASCII 临时目录后构建，可选代理参数）：
+
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/build_android.ps1
+```
+
+详细架构、Dart 引擎与 Python 核心的差异、权限与签名说明见 [Android 客户端文档](client/README.md)。
 
 ## 安装与 Web 启动
 
@@ -177,7 +226,9 @@ themeshift/
 │       ├── settings.py   # 服务限额
 │       └── static/       # 原生 HTML / CSS / JavaScript
 ├── tests/                # unittest + 可选真实 ASGI API 测试
+├── client/               # Flutter Android 离线客户端（Dart 本地转换引擎）
 ├── scripts/              # 可选真实浏览器冒烟检查
+├── dist/                 # 本地构建的安装包（未纳入版本控制）
 ├── docs/
 └── examples/
 ```
@@ -197,6 +248,8 @@ themeshift/
 ## 已知限制
 
 - 只移植图标；锁屏、壁纸、状态栏、设置等模块不会迁移。
+- Android 客户端同样是独立 Dart 移植：产物结构、映射统计与安全区边界与 Python 核心对齐，但图像重采样/JPEG 编码不同，产物不保证逐字节相同；详见 [客户端文档](client/README.md)。
+- Android 客户端一次只处理一个任务，保留最近 5 个成功历史任务；不提供 CLI 的 `--packages`、`--modules` 与任意路径输出。
 - 调整边距会等比缩小图标内容区：留白越多，曲线可用的像素越少；中等倍率使用 Lanczos，缩小超过 3.5 倍改用面积平均，叠加采用 source-over 以保留原始抗锯齿。
 - 为提速，PNG 使用默认压缩级别而非 `optimize`，图标包会比逐图标最优压缩大约 2–4%。
 - 依赖源主题的目录约定（`icons` 内层包 + `res/drawable-*`）。结构差异较大时会走兜底扫描。
@@ -212,6 +265,11 @@ python -m unittest discover -s tests -t .
 ruff check src tests scripts
 node --check src/themeshift/web/static/app.js
 python -m build
+
+# Flutter Android 客户端
+cd client
+dart analyze lib test tool
+flutter test
 ```
 
 Web 未安装时相关测试会跳过；验证完整功能应安装上述 extras。可选真实浏览器检查见 [Web 开发验证](<docs/web.md#7-开发验证>)。
@@ -243,6 +301,11 @@ Platform knowledge lives in JSON profiles and explicit directional mappings.
 Versioned profiles allow independent readers and writers for the same vendor;
 a neutral IR and module-transformer interfaces prepare future full-theme work.
 Only Xiaomi-to-HONOR icons are implemented today.
+
+An offline Flutter Android client lives in [`client/`](client/README.md). Its
+pure-Dart engine performs MTZ reading, package mapping, icon normalization,
+preview rendering, HNT packaging and self-verification entirely on-device. The
+release APK requests no `INTERNET` permission and requires no server.
 
 Install `.[web]` and run `python -m themeshift serve` for the local workspace at
 `http://127.0.0.1:8765`. The FastAPI backend and dependency-free browser UI share

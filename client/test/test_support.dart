@@ -1,0 +1,209 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:image/image.dart' as img;
+import 'package:path/path.dart' as p;
+import 'package:themeshift_client/core/conversion_runner.dart';
+import 'package:themeshift_client/core/converter.dart';
+import 'package:themeshift_client/core/file_gateway.dart';
+import 'package:themeshift_client/core/mapping.dart';
+import 'package:themeshift_client/core/models.dart';
+import 'package:themeshift_client/core/zip_safety.dart';
+
+String loadMappingJson() =>
+    File('assets/mappings/xiaomi_to_honor.json').readAsStringSync();
+
+PackageMap loadMapping() => PackageMap.fromJson(jsonDecode(loadMappingJson()));
+
+Directory createTempDirectory([String prefix = 'themeshift-test-']) =>
+    Directory.systemTemp.createTempSync(prefix);
+
+class DirectConversionRunner implements ConversionRunner {
+  DirectConversionRunner(this.mapping);
+
+  final PackageMap mapping;
+
+  @override
+  Future<ConversionResult> run({
+    required ConversionRequest request,
+    required String mappingJson,
+    required ProgressCallback onProgress,
+  }) {
+    return LocalConversionEngine(
+      mapping,
+    ).convert(request, onProgress: onProgress);
+  }
+}
+
+class ControlledConversionRunner implements ConversionRunner {
+  Completer<ConversionResult>? completer;
+  ConversionResult? nextResult;
+  ConversionException? nextError;
+  final List<(int, String)> progressEvents = [];
+  ConversionRequest? lastRequest;
+
+  @override
+  Future<ConversionResult> run({
+    required ConversionRequest request,
+    required String mappingJson,
+    required ProgressCallback onProgress,
+  }) async {
+    lastRequest = request;
+    onProgress(10, '读取源主题 (Xiaomi / MIUI)');
+    progressEvents.add((10, '读取源主题 (Xiaomi / MIUI)'));
+    if (nextError != null) throw nextError!;
+    if (completer != null) {
+      return completer!.future;
+    }
+    return nextResult!;
+  }
+}
+
+class FakeDeviceFileGateway implements DeviceFileGateway {
+  FakeDeviceFileGateway({required this.dataDir, this.pickedFile});
+
+  Directory dataDir;
+  SelectedThemeFile? pickedFile;
+  bool openUrlResult = true;
+  bool failShare = false;
+  int pickCount = 0;
+  int cleanupCount = 0;
+  final List<String> discardedPaths = [];
+  String? sharedPath;
+  String? sharedSubject;
+  String? sharedMimeType;
+
+  @override
+  Future<Directory> appDataDirectory() async {
+    await dataDir.create(recursive: true);
+    return dataDir;
+  }
+
+  @override
+  Future<bool> openExternalUrl(String url) async => openUrlResult;
+
+  @override
+  Future<SelectedThemeFile?> pickThemeFile() async {
+    pickCount++;
+    return pickedFile;
+  }
+
+  @override
+  Future<void> discardPickedFile(SelectedThemeFile file) async {
+    discardedPaths.add(file.path);
+  }
+
+  @override
+  Future<void> cleanupPickedFiles() async {
+    cleanupCount++;
+  }
+
+  @override
+  Future<void> shareFile({
+    required String path,
+    required String subject,
+    required String mimeType,
+  }) async {
+    if (failShare) {
+      throw const ConversionException('invalid_request', '系统分享面板不可用。');
+    }
+    sharedPath = path;
+    sharedSubject = subject;
+    sharedMimeType = mimeType;
+  }
+}
+
+Uint8List solidPng({
+  int width = 240,
+  int height = 240,
+  int r = 220,
+  int g = 60,
+  int b = 60,
+  int a = 255,
+}) {
+  final image = img.Image(
+    width: width,
+    height: height,
+    format: img.Format.uint8,
+    numChannels: 4,
+  );
+  img.fill(image, color: img.ColorRgba8(r, g, b, a));
+  return img.encodePng(image);
+}
+
+String _xmlEscape(String value) => value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;');
+
+/// Build a synthetic Xiaomi-shaped MTZ with the same bounded ZIP writer the app
+/// uses. Useful for margin, dynamic-asset and archive-layout tests.
+Future<String> buildMtz(
+  Directory root, {
+  String name = 'demo.mtz',
+  String title = '测试主题',
+  String designer = '测试作者',
+  Map<String, Uint8List>? icons,
+  Map<String, Uint8List>? dynamic = const {},
+  bool nestedIcons = true,
+  String iconPrefix = 'res/drawable-xxhdpi',
+  String? descriptionXml,
+}) async {
+  final iconMap =
+      icons ??
+      {
+        'com.miui.calculator': solidPng(),
+        'com.tencent.mm': solidPng(r: 42, g: 168, b: 98),
+        'com.taobao.taobao': solidPng(r: 255, g: 132, b: 36),
+      };
+  final description =
+      descriptionXml ??
+      '<?xml version="1.0" encoding="utf-8"?>\n'
+          '<theme>\n'
+          '  <title>${_xmlEscape(title)}</title>\n'
+          '  <author>${_xmlEscape(designer)}</author>\n'
+          '</theme>\n';
+  final outer = p.join(root.path, name);
+  if (nestedIcons) {
+    final inner = p.join(
+      root.path,
+      'inner-${DateTime.now().microsecondsSinceEpoch}.zip',
+    );
+    await writeZip(inner, [
+      for (final entry in iconMap.entries)
+        ZipWriteEntry.file('$iconPrefix/${entry.key}.png', bytes: entry.value),
+      for (final entry in (dynamic ?? {}).entries)
+        ZipWriteEntry.file('dynamic_icons/${entry.key}', bytes: entry.value),
+    ]);
+    await writeZip(outer, [
+      ZipWriteEntry.file('description.xml', bytes: utf8.encode(description)),
+      ZipWriteEntry.file('icons', sourcePath: inner),
+    ]);
+  } else {
+    await writeZip(outer, [
+      ZipWriteEntry.file('description.xml', bytes: utf8.encode(description)),
+      for (final entry in iconMap.entries)
+        ZipWriteEntry.file(
+          'icons/$iconPrefix/${entry.key}.png',
+          bytes: entry.value,
+        ),
+      for (final entry in (dynamic ?? {}).entries)
+        ZipWriteEntry.file(
+          'icons/dynamic_icons/${entry.key}',
+          bytes: entry.value,
+        ),
+    ]);
+  }
+  return outer;
+}
+
+SelectedThemeFile selectedFileFor(String path, {String? name}) {
+  final file = File(path);
+  return SelectedThemeFile(
+    path: path,
+    name: name ?? p.basename(path),
+    size: file.lengthSync(),
+  );
+}

@@ -8,9 +8,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Offline Flutter Android client (`client/`) with a pure-Dart local conversion engine: MTZ reading, package mapping, icon normalization, HNT packaging, preview rendering, self-verification, local job history and share/export. No server or `INTERNET` permission is required.
 - Deterministic archive output (stable timestamps and ordering).
 - External data directory override via `--data-dir` / `THEMESHIFT_DATA`.
 - Unit and end-to-end test suite built on the standard library.
+
+### Changed
+
+- Flutter client exported files now use ASCII-only names: `<ascii-title>_honor_icons.hnt` and `<ascii-title>_honor_icon_mapping.txt`. The title fragment keeps ASCII letters, digits, `.`, `-` and `_`, and falls back to `theme` when a Chinese-only title leaves nothing; metadata inside the theme still keeps the original Chinese title.
+- Unified the Flutter Android client on Forui's stock `FTheme.neutral.light.touch` theme. All pages now use Forui widgets and theme tokens only; the custom Material palette, text styles and hand-styled components were removed, and the mobile screenshots were regenerated from the Forui UI.
+- Flutter dry-run now validates the icon margin (while still skipping target image normalization and output self-checks).
+- Flutter job and history JSON records use a temporary file plus platform-aware replacement instead of writing directly to the final path.
+- Flutter ZIP reader now resolves per-entry ZIP64 sizes and offsets from central-directory extra fields instead of rejecting all ZIP64 entries.
+
+### Fixed
+
+- Flutter icon downscaling now premultiplies alpha before filtering and restores straight alpha afterwards, preventing dark fringes around transparent edges.
+- Flutter file picks using `content://` streams are now copied through a size-limited cache; partial files, replaced selections, completed/failed jobs and stale startup cache files are cleaned up.
+- Flutter output publication now stages both artifacts, preflights destinations, backs up existing files and rolls back on failure instead of deleting the previous outputs first. Theme and report remain two individually atomic files, not a cross-file transaction.
+- Flutter output self-check counts missing DOS attributes in both the outer and inner ZIP archives and reports the real count when `icons` is missing.
+- Golden-test font discovery no longer hard-codes the Flutter SDK path; the regenerated result golden reflects the corrected image bytes.
 
 ## [1.2.0] - 2026-11-01
 
