@@ -18,6 +18,7 @@ import 'file_gateway.dart';
 import 'mapping.dart';
 import 'models.dart';
 import 'strategy_sync.dart';
+import 'update_check.dart';
 
 class DirectionInfo {
   const DirectionInfo({
@@ -50,6 +51,7 @@ class ThemeShiftController extends ChangeNotifier {
     this.now,
     StrategySyncService? strategySync,
     this.autoSyncStrategy = true,
+    UpdateChecker? updateChecker,
   }) : catalog = catalog ?? ServiceCatalog.builtIn,
        _strategy = bundledStrategySnapshot(mappingJson),
        _strategySync =
@@ -57,6 +59,12 @@ class ThemeShiftController extends ChangeNotifier {
            StrategySyncService(
              fetcher: const HttpStrategyFetcher(),
              appVersion: ServiceCatalog.builtIn.version,
+           ),
+       _updateChecker =
+           updateChecker ??
+           UpdateChecker(
+             fetcher: const HttpStrategyFetcher(),
+             appVersion: (catalog ?? ServiceCatalog.builtIn).version,
            ) {
     _mapping = mapping;
     _mappingJson = mappingJson;
@@ -70,6 +78,7 @@ class ThemeShiftController extends ChangeNotifier {
   final DateTime Function()? now;
   final bool autoSyncStrategy;
   final StrategySyncService _strategySync;
+  final UpdateChecker _updateChecker;
   late PackageMap _mapping;
   late String _mappingJson;
   StrategySnapshot _strategy;
@@ -77,6 +86,11 @@ class ThemeShiftController extends ChangeNotifier {
   String? _strategyMessage;
   bool _strategyMessageIsError = false;
   DateTime? _strategyCheckedAt;
+  bool _checkingUpdate = false;
+  String? _updateMessage;
+  bool _updateMessageIsError = false;
+  DateTime? _updateCheckedAt;
+  AppRelease? _availableUpdate;
 
   /// Mapping used for new conversions. It starts as the bundled strategy and
   /// is replaced by a validated cached or freshly downloaded cloud strategy.
@@ -87,6 +101,11 @@ class ThemeShiftController extends ChangeNotifier {
   String? get strategyMessage => _strategyMessage;
   bool get strategyMessageIsError => _strategyMessageIsError;
   DateTime? get strategyCheckedAt => _strategyCheckedAt;
+  bool get checkingUpdate => _checkingUpdate;
+  String? get updateMessage => _updateMessage;
+  bool get updateMessageIsError => _updateMessageIsError;
+  DateTime? get updateCheckedAt => _updateCheckedAt;
+  AppRelease? get availableUpdate => _availableUpdate;
 
   static const metadataKeys = [
     'title',
@@ -420,6 +439,51 @@ class ThemeShiftController extends ChangeNotifier {
     _mapping = document.mapping;
     _mappingJson = snapshot.json;
     _strategy = snapshot;
+  }
+
+  /// Checks the cloud update manifest for a newer Android release. This is a
+  /// manual action: the app never downloads or installs an APK by itself.
+  Future<void> checkForUpdate() async {
+    if (_checkingUpdate) return;
+    _checkingUpdate = true;
+    _updateMessage = null;
+    _updateMessageIsError = false;
+    _availableUpdate = null;
+    _notify();
+    try {
+      final result = await _updateChecker.check();
+      _updateCheckedAt = result.checkedAt;
+      _updateMessage = result.message;
+      _availableUpdate = result.updateAvailable ? result.release : null;
+    } on UpdateCheckException catch (error) {
+      _updateMessage = error.message;
+      _updateMessageIsError = true;
+      _updateCheckedAt = _now();
+    } catch (_) {
+      _updateMessage = '应用更新服务暂时不可用，请稍后重试。';
+      _updateMessageIsError = true;
+      _updateCheckedAt = _now();
+    }
+    _checkingUpdate = false;
+    _notify();
+  }
+
+  /// Opens the release download page in the system browser.
+  Future<bool> openUpdateDownload() async {
+    final release = _availableUpdate;
+    if (release == null) return false;
+    var opened = false;
+    try {
+      opened = await gateway.openExternalUrl(release.apkUrl.toString());
+    } catch (_) {
+      opened = false;
+    }
+    if (!opened) {
+      _updateMessage = '无法打开下载页面，请检查网络后重试。';
+      _updateMessageIsError = true;
+      _notify();
+    }
+    return opened;
   }
 
   // --------------------------------------------------------------- form state

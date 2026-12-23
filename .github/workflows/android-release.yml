@@ -1,0 +1,160 @@
+name: Android Release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  android:
+    name: Build Android APK
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.44.0"
+          channel: stable
+          cache: true
+
+      - name: Resolve dependencies and analyze
+        working-directory: client
+        shell: pwsh
+        run: |
+          flutter pub get
+          if ($LASTEXITCODE -ne 0) { throw "flutter pub get 失败。" }
+          dart analyze lib test tool
+          if ($LASTEXITCODE -ne 0) { throw "dart analyze 失败。" }
+
+      - name: Read app version
+        id: version
+        shell: pwsh
+        run: |
+          $pubspec = Get-Content -LiteralPath client/pubspec.yaml -Raw
+          if ($pubspec -notmatch '(?m)^version:\s*([0-9]+\.[0-9]+\.[0-9]+)\+([0-9]+)\s*$') {
+            throw "无法从 client/pubspec.yaml 读取 version+x 版本号。"
+          }
+          "version=$($Matches[1])" >> $env:GITHUB_OUTPUT
+          "build_number=$($Matches[2])" >> $env:GITHUB_OUTPUT
+
+      - name: Verify tag matches app version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $expected = "v${{ steps.version.outputs.version }}"
+          if ("${{ github.ref_name }}" -ne $expected) {
+            throw "Tag ${{ github.ref_name }} 与 pubspec 版本 $expected 不一致。"
+          }
+
+      - name: Build release APK
+        shell: pwsh
+        run: |
+          ./scripts/build_android.ps1 -OutputPath "dist/ThemeShift-Android-${{ steps.version.outputs.version }}.apk"
+
+      - name: Read APK metadata
+        id: apk
+        shell: pwsh
+        run: |
+          $apk = "dist/ThemeShift-Android-${{ steps.version.outputs.version }}.apk"
+          $sha = (Get-FileHash -LiteralPath $apk -Algorithm SHA256).Hash.ToLowerInvariant()
+          $size = (Get-Item -LiteralPath $apk).Length
+          "sha256=$sha" >> $env:GITHUB_OUTPUT
+          "size=$size" >> $env:GITHUB_OUTPUT
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ThemeShift-Android-${{ steps.version.outputs.version }}
+          path: dist/ThemeShift-Android-${{ steps.version.outputs.version }}.apk
+          if-no-files-found: error
+
+      - name: Publish GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ steps.version.outputs.version }}
+          SHA256: ${{ steps.apk.outputs.sha256 }}
+        run: |
+          $apk = "dist/ThemeShift-Android-$env:VERSION.apk"
+          $notes = @"
+          ThemeShift Android $env:VERSION
+
+          SHA-256: $env:SHA256
+
+          安装包由 GitHub Actions 自动构建。下载后可在 Android 设备上手动安装，旧版本用户也可在应用内“平台能力 → 应用更新”检查更新。
+          "@
+          $releases = @(gh release list --limit 100 --json tagName | ConvertFrom-Json)
+          if ($LASTEXITCODE -ne 0) { throw "读取 GitHub Releases 失败。" }
+          $existing = @($releases | Where-Object { $_.tagName -eq $env:TAG })
+          if ($existing.Count -gt 0) {
+            gh release upload $env:TAG $apk --clobber
+          } else {
+            gh release create $env:TAG $apk --title "ThemeShift Android $env:VERSION" --notes $notes --verify-tag
+          }
+          if ($LASTEXITCODE -ne 0) { throw "发布 GitHub Release 失败。" }
+
+      - name: Update in-app update manifest
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          BUILD_NUMBER: ${{ steps.version.outputs.build_number }}
+          TAG: ${{ github.ref_name }}
+          SHA256: ${{ steps.apk.outputs.sha256 }}
+          SIZE: ${{ steps.apk.outputs.size }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          git checkout -B main origin/main
+          git pull --ff-only origin main
+
+          $manifest = [ordered]@{
+            schema = 1
+            platform = "android"
+            version = $env:VERSION
+            version_code = [int]$env:BUILD_NUMBER
+            apk_url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG/ThemeShift-Android-$env:VERSION.apk"
+            sha256 = $env:SHA256.ToLowerInvariant()
+            size = [long]$env:SIZE
+            published_at = [DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ")
+            notes = "ThemeShift Android $env:VERSION 已发布。打开“平台能力 → 应用更新”即可检查并下载。"
+          }
+          New-Item -ItemType Directory -Force -Path updates | Out-Null
+          $json = ($manifest | ConvertTo-Json -Depth 4) -replace "`r`n", "`n"
+          [System.IO.File]::WriteAllText(
+            (Join-Path (Get-Location) "updates/android.json"),
+            $json + "`n",
+            [System.Text.UTF8Encoding]::new($false)
+          )
+          git add updates/android.json
+          $changes = git status --porcelain -- updates/android.json
+          if (-not $changes) {
+            Write-Host "更新清单无变化。"
+            exit 0
+          }
+          git commit -m "chore: publish Android update manifest $env:VERSION"
+          if ($LASTEXITCODE -ne 0) { throw "提交更新清单失败。" }
+          git pull --rebase origin main
+          if ($LASTEXITCODE -ne 0) { throw "同步 main 分支失败。" }
+          git push origin HEAD:main
+          if ($LASTEXITCODE -ne 0) { throw "推送更新清单失败。" }

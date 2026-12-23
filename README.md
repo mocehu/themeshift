@@ -1,13 +1,14 @@
 # ThemeShift / 主题移植
 
-跨品牌手机主题移植工具，提供 **CLI**、**本地 Web 工作台**与 **Android 客户端（Flutter，本地转换 + 云端策略同步）**。当前实际支持把**小米 `.mtz` 的图标**移植为**荣耀 `.hnt`**；多品牌双向适配架构已准备好，但反向转换和其他品牌尚未实现。
+跨品牌手机主题移植工具，提供 **CLI**、**本地 Web 工作台**与 **Android 客户端（Flutter，本地转换 + 云端策略同步 + 应用更新检查）**。当前实际支持把**小米 `.mtz` 的图标**移植为**荣耀 `.hnt`**；多品牌双向适配架构已准备好，但反向转换和其他品牌尚未实现。
 
 > 本项目是非官方工具，与小米、荣耀无隶属关系。仓库不附带任何主题素材。锁屏、壁纸、字体和系统界面目前不迁移。
 
 ## 特性
 
 - **轻量 Web**：Python + FastAPI / Uvicorn 后端，原生 HTML/CSS/JavaScript 前端；无 Node 构建链、数据库、Redis、Celery 或外部 CDN。
-- **Android 客户端**：Flutter 界面 + 纯 Dart 本地转换引擎；界面统一使用 Forui 的 neutral light touch 内置主题，不维护自定义样式；MTZ 解析、映射、图像归一化、HNT 打包、回读自检与分享导出都在设备上完成，只通过 HTTPS 下载移植匹配策略，不上传主题文件。
+- **Android 客户端**：Flutter 界面 + 纯 Dart 本地转换引擎；界面统一使用 Forui 的 neutral light touch 内置主题，不维护自定义样式；MTZ 解析、映射、图像归一化、HNT 打包、回读自检与分享导出都在设备上完成，只通过 HTTPS 获取移植匹配策略与更新清单，不上传主题文件。
+- **自动构建与更新检查**：GitHub Actions 在每次推送到 `main` 时自动构建 Android 安装包并上传构建产物；推送 `v*` 标签时自动发布 GitHub Release，并更新应用内更新检查使用的 `updates/android.json`。客户端“平台能力 → 应用更新”会读取该清单、比较版本，并打开浏览器下载新版本安装包。
 - **共用业务核心**：CLI 与 Web 调用同一 `MigrationService`，避免 Python 侧两套转换逻辑；Android 客户端另有与规范对齐的离线 Dart 移植（见[客户端文档](client/README.md)）。
 - **可扩展品牌**：版本化平台档案可同时注册读取器与写出器，显式声明模块能力和方向映射；兼容原 v1 档案。
 - **可扩展中间模型**：版本化 IR、模块资源槽与 `ModuleTransformer` 接口为后续壁纸等模块预留边界，不盲目直通未知资源。
@@ -43,7 +44,7 @@
 
 <sub>截图由 Playwright 在本地服务上生成，使用合成测试素材。</sub>
 
-## Android 客户端（本地转换 + 云端策略）
+## Android 客户端（本地转换 + 云端策略 + 更新检查）
 
 客户端源码位于 [client/](client/README.md)，使用 Flutter 3.44 / Dart 3.12。界面统一使用 Forui 的 `FTheme.neutral.light.touch` 内置主题，配色、字体、控件与反馈均来自该主题，不维护自定义配色或文字样式。界面包含“工作台 / 当前任务 / 平台能力”三个标签，支持：
 
@@ -51,14 +52,15 @@
 - 图标边距 0–72 px 滑块与实时内容区预览、主题元数据覆盖、只分析模式；
 - 在后台 isolate 中执行本地转换，显示阶段、百分比、映射统计、自检与警告；
 - 半透明图标采用预乘 alpha 缩放避免暗边；文件选择缓存有大小上限与失败清理，输出先暂存并带失败回滚保护；
-- 通过系统分享面板导出主题包与映射报告，保留最近 5 个历史任务，支持清理与中断恢复提示。
+- 通过系统分享面板导出主题包与映射报告，保留最近 5 个历史任务，支持清理与中断恢复提示；
+- 在“平台能力”中手动检查应用更新：读取 HTTPS 更新清单，发现新版本后通过系统浏览器打开 GitHub Release 下载页，下载与安装由用户完成，不静默下载或自动安装。
 
-**文件不离开设备，策略可云端更新**：release APK 仅申请用于 HTTPS 下载移植匹配策略的 `INTERNET` 权限，不需要启动 Python 服务。移植匹配规则独立于应用版本发布：客户端启动时及在“平台能力”中手动点击后拉取最新策略，校验通过后用于下一个任务，无需重新安装 APK。只有主动点击 `mtztheme.com` 素材入口时才会调用系统浏览器。
+**文件不离开设备，策略可云端更新**：release APK 仅申请用于 HTTPS 请求的 `INTERNET` 权限，不需要启动 Python 服务。移植匹配规则独立于应用版本发布：客户端启动时及在“平台能力”中手动点击后拉取最新策略，校验通过后用于下一个任务，无需重新安装 APK。应用新版本通过 `updates/android.json` 通知，用户在“平台能力 → 应用更新”中手动检查并到浏览器下载安装包。只有主动点击 `mtztheme.com` 素材入口或“下载新版本”时才会调用系统浏览器。
 
-工作区提供可直接侧载安装的 APK（Android 7.0+，`com.themeshift.client` 1.3.0，当前使用调试证书签名）：
+工作区提供可直接侧载安装的 APK（Android 7.0+，`com.themeshift.client` 1.4.0，使用项目固定调试证书签名）：
 
 ```powershell
-adb install -r dist/ThemeShift-Android-1.3.0.apk
+adb install -r dist/ThemeShift-Android-1.4.0.apk
 ```
 
 ### 云端移植策略
@@ -66,6 +68,13 @@ adb install -r dist/ThemeShift-Android-1.3.0.apk
 - 清单：[strategy/manifest.json](strategy/manifest.json)（主源 `https://raw.githubusercontent.com/mocehu/themeshift/main/strategy/manifest.json`，镜像为 jsDelivr）。策略：[strategy/xiaomi_to_honor.json](strategy/xiaomi_to_honor.json)。
 - 清单记录策略版本、相对地址、大小、SHA-256 与最低应用版本。客户端校验后原子写入本地缓存；启动时优先使用有效缓存，否则回退到随包内置策略。云端版本更旧或校验失败时不会覆盖当前策略。
 - 发布新策略：修改 `client/assets/mappings/xiaomi_to_honor.json`（或通过 `-SourcePath` 指定同方向 JSON），在仓库根目录运行 `pwsh -NoProfile -File scripts/publish_strategy.ps1 -Version 2026.12.24.1 -Notes "更新说明"`，然后提交并推送 `strategy/`。已安装的客户端会自动获取，无需重新安装或发版；`-AlsoUpdateBundled` 可同时更新随包内置的兜底策略。
+
+### 应用更新与 GitHub Actions 自动构建
+
+- [`.github/workflows/android-release.yml`](.github/workflows/android-release.yml) 在推送到 `main`、推送 `v*` 标签或手动触发时，在 `windows-latest` 上使用 Flutter 3.44.0 / Temurin JDK 21 执行静态检查并构建 release APK，APK 作为 Actions 构建产物上传。构建脚本仍为 [`scripts/build_android.ps1`](scripts/build_android.ps1)，适用于含中文的本地工作区路径。
+- 推送与 `client/pubspec.yaml` 版本一致的标签（例如版本 `1.4.0+5` 对应 `v1.4.0`）时，工作流会创建 GitHub Release、上传 APK，并在构建成功后把新的版本、下载地址、SHA-256、大小与发布时间提交到 [`updates/android.json`](updates/android.json)。客户端不需要更新即可继续读取这份清单，因此后续发布只需推送新标签，无需重新安装旧版应用来获得“检查更新”的能力。
+- 应用内更新清单固定从 `https://raw.githubusercontent.com/mocehu/themeshift/main/updates/android.json` 读取，失败时回退到 jsDelivr 镜像。客户端只接受 HTTPS，校验字段与版本号后提示是否有新版本；“下载新版本”只负责用系统浏览器打开 GitHub Release 下载页，不会在应用内下载、静默安装或绕过系统安装确认。清单字段与发布步骤见 [`updates/README.md`](updates/README.md)。
+- 本地与 CI 的 release 构建统一使用仓库内公开的 `client/android/app/debug.keystore`（调试证书，仅用于侧载构建与可重复升级），不使用或提交正式签名私钥。若要上架应用商店或改用正式签名，需要替换签名配置；由于签名证书会变化，旧版用户需先卸载或重新安装一次。
 
 从源码构建与测试（在 `client/` 目录）：
 
@@ -234,6 +243,8 @@ themeshift/
 ├── tests/                # unittest + 可选真实 ASGI API 测试
 ├── client/               # Flutter Android 客户端（Dart 本地转换引擎）
 ├── strategy/             # 云端移植策略清单与 JSON（App 自动同步）
+├── updates/              # 应用更新清单 android.json（GitHub Actions 标签发布时更新）
+├── .github/workflows/    # Python CI 与 Android 自动构建 / 发布工作流
 ├── scripts/              # Android 构建、策略发布与可选真实浏览器冒烟检查
 ├── dist/                 # 本地构建的安装包（未纳入版本控制）
 ├── docs/
@@ -314,9 +325,13 @@ Its pure-Dart engine performs MTZ reading, package mapping, icon normalization,
 preview rendering, HNT packaging and self-verification entirely on-device.
 Migration mappings are published in [`strategy/`](strategy/manifest.json) and
 synchronized over HTTPS at launch (with a bundled fallback and local cache), so
-mapping updates do not require reinstalling the app. The release APK requests
-`INTERNET` only for fetching the verified strategy manifest and JSON; theme
-files are never uploaded.
+mapping updates do not require reinstalling the app. A GitHub Actions workflow
+builds the Android APK on every push to `main` and, for `v*` tags, publishes a
+GitHub Release and updates [`updates/android.json`](updates/android.json). The
+client's “平台能力 → 应用更新” action reads that HTTPS manifest, compares
+versions and opens the release download page in the system browser for a manual
+install. The release APK requests `INTERNET` only for HTTPS strategy, update
+manifest and external browser requests; theme files are never uploaded.
 
 Install `.[web]` and run `python -m themeshift serve` for the local workspace at
 `http://127.0.0.1:8765`. The FastAPI backend and dependency-free browser UI share

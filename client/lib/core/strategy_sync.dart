@@ -355,7 +355,7 @@ class StrategySyncService {
   StrategySyncService({
     required this.fetcher,
     this.manifestUrls = defaultStrategyManifestUrls,
-    this.appVersion = '1.3.0',
+    this.appVersion = '1.4.0',
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
 

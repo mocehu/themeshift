@@ -108,6 +108,78 @@ class _CapabilitiesPageState extends State<CapabilitiesPage> {
         FCard(
           child: Padding(
             padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const Icon(FLucideIcons.download),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('应用更新', style: theme.typography.display.xs),
+                          const SizedBox(height: 2),
+                          Text(
+                            '当前版本 v${ServiceCatalog.builtIn.version}',
+                            style: theme.typography.body.xs,
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (controller.availableUpdate != null)
+                      FBadge(
+                        variant: FBadgeVariant.secondary,
+                        child: const Text('可更新'),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '通过 HTTPS 读取 GitHub 上的更新清单。发现新版本后，可在浏览器中下载安装包并手动安装。',
+                  style: theme.typography.body.xs,
+                ),
+                const SizedBox(height: 12),
+                FButton(
+                  key: const Key('app_update_check_button'),
+                  onPress: controller.checkingUpdate
+                      ? null
+                      : controller.checkForUpdate,
+                  prefix: controller.checkingUpdate
+                      ? const FCircularProgress(
+                          size: FCircularProgressSizeVariant.sm,
+                        )
+                      : const Icon(FLucideIcons.refreshCw, size: 16),
+                  child: Text(controller.checkingUpdate ? '正在检查更新…' : '检查应用更新'),
+                ),
+                if (controller.updateMessage != null) ...[
+                  const SizedBox(height: 10),
+                  InfoPanel(
+                    message: controller.updateMessage!,
+                    destructive: controller.updateMessageIsError,
+                    icon: controller.updateMessageIsError
+                        ? FLucideIcons.circleAlert
+                        : FLucideIcons.circleCheck,
+                  ),
+                ],
+                if (controller.availableUpdate != null) ...[
+                  const SizedBox(height: 10),
+                  FButton(
+                    key: const Key('app_update_download_button'),
+                    onPress: controller.openUpdateDownload,
+                    prefix: const Icon(FLucideIcons.externalLink, size: 16),
+                    child: Text('下载新版本 ${controller.availableUpdate!.version}'),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        FCard(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
             child: Row(
               children: [
                 const Icon(FLucideIcons.cpu),

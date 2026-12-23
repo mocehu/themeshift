@@ -115,7 +115,7 @@ Future<void> _showAboutSheet(
                     const InfoPanel(
                       title: '主题文件只在本机处理',
                       message:
-                          '解析 MTZ、归一化图标、生成 HNT 和自检都在设备上执行。应用只通过 HTTPS 下载移植匹配策略，不会上传你的文件。',
+                          '解析 MTZ、归一化图标、生成 HNT 和自检都在设备上执行。应用只通过 HTTPS 下载移植匹配策略与更新清单，不会上传你的文件。',
                       icon: FLucideIcons.shieldCheck,
                     ),
                     const SizedBox(height: 12),
@@ -139,7 +139,7 @@ Future<void> _showAboutSheet(
                       prefix: const Icon(FLucideIcons.externalLink),
                       title: const Text('外部链接'),
                       subtitle: const Text(
-                        '联网仅用于从 GitHub 获取移植匹配策略。mtztheme.com 只会在你主动点击后由系统浏览器打开；该站为第三方站点。',
+                        '联网仅用于从 GitHub 获取移植匹配策略与更新清单。mtztheme.com 与更新下载页面只在你主动点击后由系统浏览器打开。',
                         maxLines: 3,
                       ),
                     ),

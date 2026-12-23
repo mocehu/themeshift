@@ -58,6 +58,30 @@ String strategyManifestJson({
   });
 }
 
+String updateManifestJson({
+  String version = '1.5.0',
+  int versionCode = 6,
+  String apkUrl = '',
+  String? sha256,
+  int size = 38000000,
+  String notes = '测试版本',
+}) {
+  return jsonEncode({
+    'schema': 1,
+    'platform': 'android',
+    'version': version,
+    'version_code': versionCode,
+    'apk_url': apkUrl.isEmpty
+        ? 'https://github.com/mocehu/themeshift/releases/download/'
+              'v$version/ThemeShift-Android-$version.apk'
+        : apkUrl,
+    'sha256': sha256 ?? 'a' * 64,
+    'size': size,
+    'published_at': '2026-12-23T08:00:00Z',
+    'notes': notes,
+  });
+}
+
 Directory createTempDirectory([String prefix = 'themeshift-test-']) =>
     Directory.systemTemp.createTempSync(prefix);
 
@@ -133,6 +157,7 @@ class FakeDeviceFileGateway implements DeviceFileGateway {
   int pickCount = 0;
   int cleanupCount = 0;
   final List<String> discardedPaths = [];
+  final List<String> openedUrls = [];
   String? sharedPath;
   String? sharedSubject;
   String? sharedMimeType;
@@ -144,7 +169,10 @@ class FakeDeviceFileGateway implements DeviceFileGateway {
   }
 
   @override
-  Future<bool> openExternalUrl(String url) async => openUrlResult;
+  Future<bool> openExternalUrl(String url) async {
+    openedUrls.add(url);
+    return openUrlResult;
+  }
 
   @override
   Future<SelectedThemeFile?> pickThemeFile() async {

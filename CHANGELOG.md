@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - Flutter Android client (`client/`) with a pure-Dart local conversion engine: MTZ reading, package mapping, icon normalization, HNT packaging, preview rendering, self-verification, local job history and share/export.
 - Cloud-synced Flutter migration strategies (client 1.3.0): `strategy/manifest.json` and `strategy/xiaomi_to_honor.json` are published in the repository, and the client checks them over HTTPS at launch or on demand, verifies size, SHA-256 and the Xiaomi→HONOR direction, caches the result, and applies it to the next job without reinstalling the app. `scripts/publish_strategy.ps1` publishes a new version; the bundled strategy remains the offline fallback. The release APK requests `INTERNET` only for this HTTPS strategy sync; theme files are never uploaded.
+- GitHub Actions Android release workflow (`.github/workflows/android-release.yml`): pushes to `main` analyze and build a release APK and upload it as a workflow artifact; matching `v*` tags also publish a GitHub Release and commit the generated `updates/android.json` update manifest back to `main`.
+- In-app update check (client 1.4.0): “平台能力 → 应用更新” reads `updates/android.json` over HTTPS (raw.githubusercontent.com with a jsDelivr fallback), validates its fields, compares versions and opens the GitHub Release download page in the system browser when a newer version is available. Downloading and installing the APK remain manual; the app never silently downloads or installs an update.
 - Deterministic archive output (stable timestamps and ordering).
 - External data directory override via `--data-dir` / `THEMESHIFT_DATA`.
 - Unit and end-to-end test suite built on the standard library.
@@ -17,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - Flutter client exported files now use ASCII-only names: `<ascii-title>_honor_icons.hnt` and `<ascii-title>_honor_icon_mapping.txt`. The title fragment keeps ASCII letters, digits, `.`, `-` and `_`, and falls back to `theme` when a Chinese-only title leaves nothing; metadata inside the theme still keeps the original Chinese title.
+- Flutter client release builds (local script and GitHub Actions) now share a committed public debug keystore (`client/android/app/debug.keystore`), so locally built and CI-built sideload APKs have the same signature and can install over one another. This certificate is not intended for store distribution; production signing still needs a private keystore outside the repository.
+- Flutter client 1.4.0 (`1.4.0+5`) updates the in-app version and the release notes; the update manifest is read at user request only, while migration strategies keep syncing automatically at launch.
 - Unified the Flutter Android client on Forui's stock `FTheme.neutral.light.touch` theme. All pages now use Forui widgets and theme tokens only; the custom Material palette, text styles and hand-styled components were removed, and the mobile screenshots were regenerated from the Forui UI.
 - Flutter dry-run now validates the icon margin (while still skipping target image normalization and output self-checks).
 - Flutter job and history JSON records use a temporary file plus platform-aware replacement instead of writing directly to the final path.

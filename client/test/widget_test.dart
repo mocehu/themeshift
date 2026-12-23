@@ -11,6 +11,7 @@ import 'package:themeshift_client/core/mapping.dart';
 import 'package:themeshift_client/core/models.dart';
 import 'package:themeshift_client/core/strategy_sync.dart';
 import 'package:themeshift_client/core/theme_shift_controller.dart';
+import 'package:themeshift_client/core/update_check.dart';
 
 import 'test_support.dart';
 
@@ -67,6 +68,7 @@ void main() {
     ControlledConversionRunner? runner,
     StrategySyncService? strategySync,
     bool autoSyncStrategy = false,
+    UpdateChecker? updateChecker,
   }) async {
     final temp = createTempDirectory('themeshift-widget-');
     addTearDown(() {
@@ -83,6 +85,7 @@ void main() {
       mappingJson: mappingJson,
       strategySync: strategySync,
       autoSyncStrategy: autoSyncStrategy,
+      updateChecker: updateChecker,
     );
     addTearDown(controller.dispose);
     await tester.runAsync(() => controller.bootstrap());
@@ -487,6 +490,59 @@ void main() {
     expect(controller.mapping.systemAppMap, isNotEmpty);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'capabilities page checks app updates and opens the download page',
+    (tester) async {
+      await setPhoneSize(tester);
+      const manifestUrl = 'https://updates.test/android.json';
+      final fetcher = FakeStrategyFetcher()..hold = Completer<void>();
+      fetcher.putText(manifestUrl, updateManifestJson(version: '1.5.0'));
+      final harness = await createHarness(
+        tester,
+        updateChecker: UpdateChecker(
+          fetcher: fetcher,
+          manifestUrls: [manifestUrl],
+          appVersion: ServiceCatalog.builtIn.version,
+        ),
+      );
+      final controller = harness.controller;
+      await tester.pumpWidget(ThemeShiftApp(controller: controller));
+      await tester.pumpAndSettle();
+      controller.selectTab(2);
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(
+        find.byKey(const Key('app_update_check_button')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('当前版本 v1.4.0'), findsOneWidget);
+      expect(find.byKey(const Key('app_update_download_button')), findsNothing);
+
+      await tester.tap(find.byKey(const Key('app_update_check_button')));
+      await tester.pump();
+      expect(find.text('正在检查更新…'), findsOneWidget);
+
+      fetcher.hold!.complete();
+      await _pumpUntil(tester, () => controller.updateMessage != null);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('发现新版本 1.5.0'), findsOneWidget);
+      expect(find.text('可更新'), findsOneWidget);
+      await tester.ensureVisible(
+        find.byKey(const Key('app_update_download_button')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('下载新版本 1.5.0'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('app_update_download_button')));
+      await tester.pumpAndSettle();
+      expect(harness.gateway.openedUrls, [
+        'https://github.com/mocehu/themeshift/releases/download/'
+            'v1.5.0/ThemeShift-Android-1.5.0.apk',
+      ]);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
 
 /// Pumps frames while also giving real file I/O a chance to complete.

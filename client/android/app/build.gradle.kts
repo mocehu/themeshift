@@ -28,11 +28,22 @@ android {
         }
     }
 
+    signingConfigs {
+        create("release") {
+            // Non-store distribution key. It is intentionally checked in so
+            // local builds and GitHub Actions produce APKs signed by the same
+            // certificate and can be upgraded in place. Never use it for a
+            // store listing or for anything requiring a private key.
+            storeFile = rootProject.file("app/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
-            // Local, non-store build: signed with the template debug key so the
-            // APK can be installed directly with `adb install`.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 }
