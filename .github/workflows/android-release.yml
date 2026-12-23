@@ -167,3 +167,17 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "同步 main 分支失败。" }
           git push origin HEAD:main
           if ($LASTEXITCODE -ne 0) { throw "推送更新清单失败。" }
+
+      - name: Purge jsDelivr update manifest cache
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $url = "https://purge.jsdelivr.net/gh/$env:GITHUB_REPOSITORY@main/updates/android.json"
+          try {
+            $response = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 30
+            if ($response.StatusCode -ne 200) { throw "HTTP $($response.StatusCode)" }
+            Write-Host "已刷新 jsDelivr 更新清单缓存。"
+          } catch {
+            # CDN 缓存刷新失败不影响已经完成的 GitHub Release 与清单发布。
+            Write-Warning "刷新 jsDelivr 更新清单缓存失败：$($_.Exception.Message)"
+          }

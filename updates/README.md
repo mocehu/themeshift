@@ -8,6 +8,9 @@
 - <https://raw.githubusercontent.com/mocehu/themeshift/main/updates/android.json>
 - <https://cdn.jsdelivr.net/gh/mocehu/themeshift@main/updates/android.json>
 
+jsDelivr 的分支地址有 CDN 缓存。发布工作流在提交新清单后会主动刷新该地址的缓存，
+确保主源不可用时镜像也尽快返回新版本；缓存刷新短暂失败不会影响已经完成的发布和主源。
+
 清单字段：
 
 | 字段 | 说明 |
