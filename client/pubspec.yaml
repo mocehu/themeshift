@@ -1,7 +1,7 @@
 name: themeshift_client
 description: "ThemeShift 的离线 Android 客户端：在设备本地完成图标主题移植。"
 publish_to: 'none'
-version: 1.5.1+7
+version: 1.6.0+8
 
 environment:
   sdk: ^3.12.0

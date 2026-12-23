@@ -1,6 +1,6 @@
 # ThemeShift Android 客户端
 
-使用 Flutter 编写的 **本地转换 + 云端策略同步 + 应用更新检查** 客户端：在 Android 手机上直接完成小米 `.mtz` 图标主题到荣耀 `.hnt` 图标包的转换。主题文件解析与转换全部在设备本地运行，不上传任何文件；只有移植匹配策略会通过 HTTPS 自动同步，应用更新检查仅在手动点击后读取 HTTPS 更新清单。
+使用 Flutter 编写的 **本地转换 + 云端策略同步 + 应用内更新下载** 客户端：在 Android 手机上直接完成小米 `.mtz` 图标主题到荣耀 `.hnt` 图标包的转换。主题文件解析与转换全部在设备本地运行，不上传任何文件；只有移植匹配策略会通过 HTTPS 自动同步，应用更新检查仅在手动点击后读取 HTTPS 更新清单，下载与安装也需要用户逐次确认。
 
 当前内置方向与 Python 核心保持一致：`Xiaomi / MIUI .mtz → HONOR .hnt`，仅迁移图标与已登记的动态图标资源。
 
@@ -33,7 +33,7 @@
 - **单页移植**：在“移植”页选择 `.mtz` 后，方向与默认参数自动就绪，点“开始移植”即可；“图标与输出”“主题信息”两个可折叠区域按需展开，不再需要逐步翻页。转换完成后自动进入结果，历史任务集中到“任务”页；完成或失败任务的右上角有“任务列表”按钮，一步归档并返回最近任务。
 - **真正的本地业务**：Dart 移植了现有转换核心，包括 MTZ 读取、包名映射、图标归一化、动态资源映射、荣耀描述文件、四张预览图、`.hnt` 打包和输出回读自检。
 - **云端策略同步**：移植匹配规则独立于应用版本发布。启动时及在“设置”中点击“检查策略更新”后，从云端拉取带 SHA-256 校验的策略；校验通过后保存到本地缓存并用于下一个任务，无需重新安装应用。无网络时使用缓存或应用内置策略。
-- **应用更新检查**：在“设置 → 应用更新”中手动检查。客户端读取 GitHub 上的更新清单（主源失败时回退 jsDelivr 镜像），校验字段并与当前应用版本比较；发现新版本后由系统浏览器打开 GitHub Release 下载页，下载和安装均由用户手动完成，不自动下载或静默安装。
+- **应用内更新下载**：在“设置 → 应用更新”中手动检查。客户端读取 GitHub 上的更新清单（主源失败时回退 jsDelivr 镜像），校验字段并与当前应用版本比较；发现新版本后可点“下载新版本”，应用会依次尝试 `gh-proxy.com`、`ghproxy.net` 与 GitHub Release 直连线路（均走 HTTPS）并显示进度。只有字节大小与 SHA-256 同时匹配的安装包才可进入下一步；点“安装新版本”后交给 Android 系统安装器确认。应用不静默下载或安装，仍保留“改用浏览器下载”入口。
 - **可验证**：输出后自动校验画布尺寸、安全区越界、预览图尺寸、描述文件 LF/无 BOM、`extraContentFlag` 与 ZIP 的 DOS 属性。
 - **本机任务记录**：只保留最近 5 个成功历史任务；中断的转换会被标记为失败并说明原因。
 - **分享 / 另存**：输出先保存在应用专属目录，通过系统分享面板保存到文件管理器、网盘或发送给主题管理器。
@@ -48,11 +48,11 @@
 ## 安装
 
 - 系统要求：Android 7.0+（API 24），支持 `arm64-v8a`、`armeabi-v7a`、`x86_64`。
-- 工作区内已构建的 APK：`dist/ThemeShift-Android-1.5.1.apk`（`com.themeshift.client`，`versionName 1.5.1`）。
+- 工作区内已构建的 APK：`dist/ThemeShift-Android-1.6.0.apk`（`com.themeshift.client`，`versionName 1.6.0`）。
 - 安装方式：把 APK 复制到手机后允许“安装未知应用”，或连接设备后运行：
 
 ```powershell
-adb install -r dist/ThemeShift-Android-1.5.1.apk
+adb install -r dist/ThemeShift-Android-1.6.0.apk
 ```
 
 > 当前交付 APK 与 CI 构建共用项目内公开的调试证书（`android/app/debug.keystore`），用于直接侧载安装与覆盖升级，不用于应用商店发布。详见下方“构建与签名”。
@@ -65,7 +65,7 @@ adb install -r dist/ThemeShift-Android-1.5.1.apk
 4. **开始移植**：转换在后台 isolate 中执行，可切到其他页面；完成后自动进入“任务”页，显示结果文件、自检、警告与统计，并会把成功任务收进历史记录。
 5. **分享 / 另存**：主题包与映射报告分别通过系统分享面板导出；“转换统计”“主题信息”“任务详情”可在结果下方按需展开。导出文件名只使用 ASCII 字符：主题包为 `<标题片段>_honor_icons.hnt`，映射报告为 `<标题片段>_honor_icon_mapping.txt`；标题片段取自标题中的 ASCII 字母、数字与 `.`、`-`、`_`，没有可用字符时使用 `theme`（包内及界面显示的中文主题名不受影响）。
 6. **管理任务**：完成或失败的任务右上角有“任务列表”，点一下即可归档当前结果并回到最近任务（停留在“任务”页，不用切换标签）；点开某条历史即可恢复完整结果。任务底部还可以“新建移植”或“清理任务文件”；清理会删除应用专属目录中的输出与记录，需二次确认。没有进行中的任务时，这里显示最近完成的任务，可直接打开或移除。
-7. **检查更新**：到“设置”页点“检查策略更新”或“检查应用更新”。若发现新版本，点“下载新版本”会在系统浏览器中打开 GitHub Release 的 APK 下载页；下载后按系统提示安装即可，应用不会自动下载或安装 APK。
+7. **检查更新**：到“设置”页点“检查策略更新”或“检查应用更新”。若发现新版本，点“下载新版本”会在应用内依次尝试镜像与 GitHub Release 直连线路，显示“正在下载更新…”与百分比；下载结束后校验大小与 SHA-256。随后点“安装新版本”打开 Android 系统安装器，按系统提示确认安装。首次安装未知来源应用时，应用会跳转到系统的“安装未知应用”授权页，授权后返回再点一次“安装新版本”。也可以点“改用浏览器下载”在系统浏览器中打开下载页。应用不会静默下载或自动安装 APK。
 
 ## 云端移植策略
 
@@ -85,10 +85,10 @@ adb install -r dist/ThemeShift-Android-1.5.1.apk
 ## 本地数据与隐私
 
 - 应用数据位于系统分配给本应用的文档目录下：`ThemeShift/jobs/<任务编号>/artifacts/`、`ThemeShift/last_job.json` 与 `ThemeShift/history/`。
-- 输入文件由系统文件选择器授权读取；没有账号、统计 SDK、文件云同步或第三方上传服务；应用发出的网络请求只有 HTTPS 只读获取上述移植策略清单与 JSON，以及在你点击“检查应用更新”后获取应用更新清单（`updates/android.json`）。仅当系统只提供 `content://` 句柄时，文件才会复制到应用临时目录的 `themeshift-picked/` 缓存（含 128 MB 大小上限）；直接文件路径不会被复制。应用启动、替换选择、移除文件、转换结束或清理任务时会删除应用拥有的缓存副本。
+- 输入文件由系统文件选择器授权读取；没有账号、统计 SDK、文件云同步或第三方上传服务；应用发出的网络请求只有 HTTPS 只读获取上述移植策略清单与 JSON、在你点击“检查应用更新”后获取应用更新清单（`updates/android.json`），以及在你点击“下载新版本”后从更新清单列出的 HTTPS 线路下载 APK。仅当系统只提供 `content://` 句柄时，文件才会复制到应用临时目录的 `themeshift-picked/` 缓存（含 128 MB 大小上限）；直接文件路径不会被复制。应用启动、替换选择、移除文件、转换结束或清理任务时会删除应用拥有的缓存副本。更新 APK 只保存在应用临时目录的 `themeshift-updates/` 中，通过 SHA-256 校验后才会交给系统安装器；重新检查更新或缓存失效时会被替换。
 - 输出只保存在本机，直到你主动清理或卸载应用。
 - 权限：release 包仅申请 `INTERNET`（用于 HTTPS 获取移植策略与更新清单）以及 AndroidX 自动生成的 `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`；不申请存储、相机、通讯录、安装应用等权限。`usesCleartextTraffic="false"`，策略与更新清单请求仅允许 HTTPS，更新安装包也通过 HTTPS 下载。调试包因 Flutter 工具需要同样带有 `INTERNET`。
-- `mtztheme.com` 是第三方素材站点；更新安装包托管在 GitHub Release。客户端仅在你主动点击时通过系统浏览器打开这些外部页面，不读取、不上传任何文件。
+- `mtztheme.com` 是第三方素材站点；更新安装包托管在 GitHub Release，并可通过更新清单里的 `gh-proxy.com`、`ghproxy.net` 镜像线路下载。客户端仅在你主动点击时通过系统浏览器打开素材站点或“改用浏览器下载”页面，不读取、不上传任何文件。安装 APK 需要你在系统安装器中确认；若系统尚未授权 ThemeShift 安装未知应用，会先打开对应的系统授权页。
 
 ## 构建与签名
 
@@ -109,17 +109,17 @@ Android Gradle Plugin 与 Dart AOT 快照器在 Windows 上对非 ASCII 路径�
 pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/build_android.ps1
 ```
 
-脚本会复制到 ASCII 临时目录、构建 release APK，并按 `client/pubspec.yaml` 的版本号复制到 `dist/ThemeShift-Android-<版本>.apk`（当前为 `1.5.1`）。需要代理时可传入 `-ProxyUrl http://127.0.0.1:7890`。
+脚本会复制到 ASCII 临时目录、构建 release APK，并按 `client/pubspec.yaml` 的版本号复制到 `dist/ThemeShift-Android-<版本>.apk`（当前为 `1.6.0`）。需要代理时可传入 `-ProxyUrl http://127.0.0.1:7890`。
 
 ### GitHub Actions 自动构建与发布
 
 - [`.github/workflows/android-release.yml`](../.github/workflows/android-release.yml) 在推送到 `main`、推送 `v*` 标签或手动触发时运行：在 `windows-latest` 上安装 Flutter 3.44.0 与 Temurin JDK 21，执行 `dart analyze lib test tool`，并用 `scripts/build_android.ps1` 构建 release APK。构建产物上传为 Actions artifact，名称为 `ThemeShift-Android-<版本>`。
-- 只有推送 `v*` 标签才会创建 GitHub Release 并更新更新清单：标签必须等于 `v` 加 `client/pubspec.yaml` 中的 `version`（如 `1.5.1+7` 对应 `v1.5.1`）。工作流会上传 APK、计算 SHA-256 与大小，并把版本、下载地址、校验值、发布时间等写入 [`updates/android.json`](../updates/android.json) 后提交回 `main`。
+- 只有推送 `v*` 标签才会创建 GitHub Release 并更新更新清单：标签必须等于 `v` 加 `client/pubspec.yaml` 中的 `version`（如 `1.6.0+8` 对应 `v1.6.0`）。工作流会上传 APK、计算 SHA-256 与大小，并把版本、`gh-proxy.com` 主下载地址、`ghproxy.net` 与 GitHub Release 直连镜像地址、校验值、发布时间等写入 [`updates/android.json`](../updates/android.json) 后提交回 `main`。
 - 发布步骤：先把 `client/pubspec.yaml` 的版本改为新版本（同时更新 `lib/core/models.dart` 中的 `ServiceCatalog.builtIn.version`），提交并推送到 `main`；再推送匹配的标签，例如：
 
   ```powershell
-  git tag v1.5.1
-  git push origin v1.5.1
+  git tag v1.6.0
+  git push origin v1.6.0
   ```
 
   工作流完成后，`updates/android.json` 会出现在 `main` 上，`raw.githubusercontent.com` 主源与 jsDelivr 镜像随之更新；已安装的旧版本客户端无需重装即可检查到新版本。
@@ -141,9 +141,10 @@ flutter test
 - `test/core_fixes_test.dart`：半透明图标缩放、文件选择流式缓存限额/失败清理，以及跨平台原子替换的文件语义。
 - `test/controller_test.dart`：表单状态、离线转换流程、只分析、失败持久化、重启恢复、历史与清理。
 - `test/strategy_sync_test.dart`：策略清单/文档校验、版本比较、镜像回退、最低应用版本限制、篡改拒绝、缓存读写与控制器启动/手动同步。
-- `test/update_check_test.dart`：应用更新清单解析与字段校验、版本比较、镜像回退、错误提示，以及控制器检查更新与打开下载页面。
+- `test/update_check_test.dart`：应用更新清单解析与字段校验、`apk_mirrors` 校验与去重、版本比较、清单镜像回退、错误提示，以及控制器检查更新与打开备用下载页面。
+- `test/update_download_test.dart`：下载进度、镜像失败回退、大小与 SHA-256 校验失败、缓存复用、系统安装器三种结果与控制器下载/安装交互；包含使用本地自签 HTTPS 服务的真实 `HttpUpdateDownloader` 测试（校验失败线路会被跳过并继续下一线路）。
 - `test/zip_safety_test.dart`：DOS ZIP 写入、路径/条目/压缩比/加密检查，以及中央目录 ZIP64 大小与偏移解析。
-- `test/widget_test.dart`：单页移植流程、360×800 小屏无溢出、关于面板、运行/失败状态，以及设置页的策略同步与应用更新交互。
+- `test/widget_test.dart`：单页移植流程、360×800 小屏无溢出、关于面板、运行/失败状态，以及设置页的策略同步、应用内更新下载进度与系统安装器交互。
 - `test/golden_test.dart`：390×844@2x 截图回归；仅在 Windows 且存在微软雅黑（`msyh.ttc`，回退 `simhei.ttf`）/ Material 图标字体时运行，其他环境自动跳过。测试把系统字体注册到 Forui 的默认字体族、并从 `forui_assets` 加载图标字体，应用本身仍使用未经修改的内置主题。截图输出到 `docs/screenshots/mobile-*.png`。
 
 此外已用 Python 的 `zipfile` + Pillow 对 Dart 引擎输出做过独立复核，并与 Python `MigrationService` 对同一夹具的映射统计、产物条目、图标边界、预览图尺寸和自检结果对照一致。
@@ -159,12 +160,13 @@ lib/
 │   ├── mapping.dart              包名/动态资源映射（JSON 驱动）
 │   ├── strategy_sync.dart        云端策略清单、校验、缓存与 HTTPS 下载
 │   ├── update_check.dart         应用更新清单解析、版本比较与 HTTPS 读取
+│   ├── update_download.dart      更新 APK 多线路下载、进度、大小与 SHA-256 校验
 │   ├── imaging.dart              有界解码、图标归一化、预览网格
 │   ├── zip_safety.dart           有界 ZIP 读取与 DOS 兼容 ZIP 写入
 │   ├── models.dart               数据模型与平台能力
 │   ├── naming.dart               文件名清理与 Windows 设备名保护
 │   ├── conversion_runner.dart    isolate 后台执行
-│   ├── file_gateway.dart         文件选择、应用存储、系统分享、外部链接
+│   ├── file_gateway.dart         文件选择、应用存储、系统分享、外部链接与系统安装器
 │   └── theme_shift_controller.dart  离线状态机、策略同步、任务持久化、历史记录
 └── ui/                           移植、任务、设置与 Forui 布局组件
 ```
@@ -194,7 +196,7 @@ Dart 引擎是独立移植，产物结构、包名映射、统计、安全区边
 - 只支持 `Xiaomi / MIUI .mtz → HONOR .hnt` 的图标方向；反向与其他品牌尚未实现。
 - 不迁移壁纸、锁屏、字体、状态栏或系统 UI；动态图标只转换登记表中的资源，不保证动态行为等价。
 - 输出通过系统分享面板导出，不会自动写入公共 `Downloads` 目录（Android 分区存储下由用户选择保存位置）。
-- release 包只申请 `INTERNET` 权限用于 HTTPS 同步移植策略和读取应用更新清单；若网络不可用，会继续使用本地缓存或内置策略，主题转换不依赖网络。应用更新仅做手动检查，下载与安装需用户通过系统浏览器和系统安装器完成。
+- release 包只申请 `INTERNET` 权限用于 HTTPS 同步移植策略、读取应用更新清单与在你确认后下载更新安装包；若网络不可用，会继续使用本地缓存或内置策略，主题转换不依赖网络。应用更新仅做手动检查，下载与安装需用户逐次点击并通过系统安装器确认；首次安装未知来源应用还需在系统设置中授权。单条下载线路失败会继续尝试下一线路，全部失败时仍可“改用浏览器下载”。
 
 ## 免责声明
 

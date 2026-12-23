@@ -6,12 +6,15 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'models.dart';
+
+enum ApkInstallOutcome { started, permissionRequired, failed }
 
 abstract class DeviceFileGateway {
   Future<SelectedThemeFile?> pickThemeFile();
@@ -32,6 +35,13 @@ abstract class DeviceFileGateway {
   });
 
   Future<bool> openExternalUrl(String url);
+
+  /// App-private cache for verified update packages and partial downloads.
+  Future<Directory> updateDownloadDirectory();
+
+  /// Hands a verified APK to Android's system installer. Android may first
+  /// require the user to allow installing unknown apps for ThemeShift.
+  Future<ApkInstallOutcome> installUpdateApk(String path);
 }
 
 String _truncateUtf8Tail(String value, {int maxBytes = 120}) {
@@ -124,6 +134,8 @@ Future<String> cachePickedFile({
 
 class PlatformFileGateway implements DeviceFileGateway {
   const PlatformFileGateway();
+
+  static const _installerChannel = MethodChannel('themeshift/installer');
 
   @override
   Future<SelectedThemeFile?> pickThemeFile() async {
@@ -232,5 +244,34 @@ class PlatformFileGateway implements DeviceFileGateway {
       return false;
     }
     return launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
+  @override
+  Future<Directory> updateDownloadDirectory() async {
+    final temporaryDir = await getTemporaryDirectory();
+    final dir = Directory(p.join(temporaryDir.path, 'themeshift-updates'));
+    await dir.create(recursive: true);
+    return dir;
+  }
+
+  @override
+  Future<ApkInstallOutcome> installUpdateApk(String path) async {
+    try {
+      final result = await _installerChannel.invokeMethod<String>(
+        'installApk',
+        {'path': path},
+      );
+      return switch (result) {
+        'started' => ApkInstallOutcome.started,
+        'permission_required' => ApkInstallOutcome.permissionRequired,
+        _ => ApkInstallOutcome.failed,
+      };
+    } on PlatformException {
+      return ApkInstallOutcome.failed;
+    } on MissingPluginException {
+      return ApkInstallOutcome.failed;
+    } catch (_) {
+      return ApkInstallOutcome.failed;
+    }
   }
 }

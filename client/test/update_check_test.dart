@@ -47,6 +47,33 @@ void main() {
     expect(fetcher.requested.map((uri) => uri.toString()), [_manifestUrl]);
   });
 
+  test('update mirrors are validated, capped and deduplicated', () async {
+    const primary =
+        'https://github.com/mocehu/themeshift/releases/download/'
+        'v1.7.0/ThemeShift-Android-1.7.0.apk';
+    const mirrorA = 'https://mirror-a.test/ThemeShift-Android-1.7.0.apk';
+    const mirrorB = 'https://mirror-b.test/ThemeShift-Android-1.7.0.apk';
+    final fetcher = FakeStrategyFetcher()
+      ..putText(
+        _manifestUrl,
+        updateManifestJson(
+          version: '1.7.0',
+          mirrorUrls: const [mirrorA, mirrorA, primary, mirrorB],
+        ),
+      );
+    final result = await _checker(fetcher).check();
+    expect(result.release.mirrors.map((uri) => uri.toString()), [
+      mirrorA,
+      mirrorB,
+    ]);
+    expect(result.release.downloadUrls.map((uri) => uri.toString()), [
+      primary,
+      mirrorA,
+      mirrorB,
+    ]);
+    expect(result.message, contains('下载并安装更新'));
+  });
+
   test('current and older manifests are not offered as updates', () async {
     for (final version in ['1.4.0', '1.3.9']) {
       final fetcher = FakeStrategyFetcher()
@@ -102,6 +129,24 @@ void main() {
       'size': {...base, 'size': 0},
       'published_at': {...base, 'published_at': 'yesterday'},
       'notes': {...base, 'notes': 'x' * 2001},
+      'apk_mirrors type': {
+        ...base,
+        'apk_mirrors': 'https://mirror.test/app.apk',
+      },
+      'apk_mirrors too many': {
+        ...base,
+        'apk_mirrors': [
+          for (var i = 0; i < 7; i++) 'https://mirror-$i.test/app.apk',
+        ],
+      },
+      'apk_mirrors insecure': {
+        ...base,
+        'apk_mirrors': ['http://mirror.test/app.apk'],
+      },
+      'apk_mirrors element': {
+        ...base,
+        'apk_mirrors': [42],
+      },
     };
     for (final entry in cases.entries) {
       final fetcher = FakeStrategyFetcher()
@@ -149,7 +194,7 @@ void main() {
     final fetcher = FakeStrategyFetcher()
       ..putText(
         _manifestUrl,
-        updateManifestJson(version: '1.6.0', versionCode: 7),
+        updateManifestJson(version: '1.7.0', versionCode: 8),
       );
     final controller = ThemeShiftController(
       runner: DirectConversionRunner(loadMapping()),
@@ -169,14 +214,14 @@ void main() {
     await controller.checkForUpdate();
     expect(controller.checkingUpdate, isFalse);
     expect(controller.updateMessageIsError, isFalse);
-    expect(controller.updateMessage, contains('发现新版本 1.6.0'));
-    expect(controller.availableUpdate?.version, '1.6.0');
+    expect(controller.updateMessage, contains('发现新版本 1.7.0'));
+    expect(controller.availableUpdate?.version, '1.7.0');
     expect(controller.updateCheckedAt, isNotNull);
 
     expect(await controller.openUpdateDownload(), isTrue);
     expect(gateway.openedUrls, [
       'https://github.com/mocehu/themeshift/releases/download/'
-          'v1.6.0/ThemeShift-Android-1.6.0.apk',
+          'v1.7.0/ThemeShift-Android-1.7.0.apk',
     ]);
   });
 
@@ -214,7 +259,7 @@ void main() {
 
       fetcher.putText(
         _manifestUrl,
-        updateManifestJson(version: '1.6.0', versionCode: 7),
+        updateManifestJson(version: '1.7.0', versionCode: 8),
       );
       await controller.checkForUpdate();
       expect(controller.availableUpdate, isNotNull);

@@ -19,6 +19,7 @@ import 'mapping.dart';
 import 'models.dart';
 import 'strategy_sync.dart';
 import 'update_check.dart';
+import 'update_download.dart';
 
 class DirectionInfo {
   const DirectionInfo({
@@ -52,6 +53,7 @@ class ThemeShiftController extends ChangeNotifier {
     StrategySyncService? strategySync,
     this.autoSyncStrategy = true,
     UpdateChecker? updateChecker,
+    UpdateDownloader? updateDownloader,
   }) : catalog = catalog ?? ServiceCatalog.builtIn,
        _strategy = bundledStrategySnapshot(mappingJson),
        _strategySync =
@@ -65,7 +67,8 @@ class ThemeShiftController extends ChangeNotifier {
            UpdateChecker(
              fetcher: const HttpStrategyFetcher(),
              appVersion: (catalog ?? ServiceCatalog.builtIn).version,
-           ) {
+           ),
+       _updateDownloader = updateDownloader ?? const HttpUpdateDownloader() {
     _mapping = mapping;
     _mappingJson = mappingJson;
     _iconMargin = _targetPlatform?.margin?.defaultValue;
@@ -79,6 +82,7 @@ class ThemeShiftController extends ChangeNotifier {
   final bool autoSyncStrategy;
   final StrategySyncService _strategySync;
   final UpdateChecker _updateChecker;
+  final UpdateDownloader _updateDownloader;
   late PackageMap _mapping;
   late String _mappingJson;
   StrategySnapshot _strategy;
@@ -91,6 +95,9 @@ class ThemeShiftController extends ChangeNotifier {
   bool _updateMessageIsError = false;
   DateTime? _updateCheckedAt;
   AppRelease? _availableUpdate;
+  bool _downloadingUpdate = false;
+  double? _updateDownloadProgress;
+  String? _downloadedUpdatePath;
 
   /// Mapping used for new conversions. It starts as the bundled strategy and
   /// is replaced by a validated cached or freshly downloaded cloud strategy.
@@ -106,6 +113,9 @@ class ThemeShiftController extends ChangeNotifier {
   bool get updateMessageIsError => _updateMessageIsError;
   DateTime? get updateCheckedAt => _updateCheckedAt;
   AppRelease? get availableUpdate => _availableUpdate;
+  bool get downloadingUpdate => _downloadingUpdate;
+  double? get updateDownloadProgress => _updateDownloadProgress;
+  bool get updateDownloaded => _downloadedUpdatePath != null;
 
   static const metadataKeys = [
     'title',
@@ -441,14 +451,16 @@ class ThemeShiftController extends ChangeNotifier {
     _strategy = snapshot;
   }
 
-  /// Checks the cloud update manifest for a newer Android release. This is a
-  /// manual action: the app never downloads or installs an APK by itself.
+  /// Checks the cloud update manifest for a newer Android release. Checking is
+  /// manual; downloading and installing each require a separate explicit tap.
   Future<void> checkForUpdate() async {
-    if (_checkingUpdate) return;
+    if (_checkingUpdate || _downloadingUpdate) return;
     _checkingUpdate = true;
     _updateMessage = null;
     _updateMessageIsError = false;
     _availableUpdate = null;
+    _downloadedUpdatePath = null;
+    _updateDownloadProgress = null;
     _notify();
     try {
       final result = await _updateChecker.check();
@@ -484,6 +496,71 @@ class ThemeShiftController extends ChangeNotifier {
       _notify();
     }
     return opened;
+  }
+
+  /// Downloads the available update package with mirror fallback and verifies
+  /// its size and SHA-256. Nothing is installed without another user tap.
+  Future<bool> downloadUpdate() async {
+    final release = _availableUpdate;
+    if (release == null || _downloadingUpdate) return false;
+    _downloadingUpdate = true;
+    _updateDownloadProgress = 0;
+    _downloadedUpdatePath = null;
+    _updateMessage = null;
+    _updateMessageIsError = false;
+    _notify();
+    try {
+      final directory = await gateway.updateDownloadDirectory();
+      final path = await _updateDownloader.download(
+        release,
+        directory: directory,
+        onProgress: (progress) {
+          if (_disposed) return;
+          if (_updateDownloadProgress == progress.fraction) return;
+          _updateDownloadProgress = progress.fraction;
+          _notify();
+        },
+      );
+      _downloadedUpdatePath = path;
+      _updateDownloadProgress = 1;
+      _updateMessage = '安装包下载并校验完成，可以安装更新。';
+      _updateMessageIsError = false;
+    } on UpdateDownloadException catch (error) {
+      _updateMessage = error.message;
+      _updateMessageIsError = true;
+    } catch (_) {
+      _updateMessage = '下载更新失败，请稍后重试。';
+      _updateMessageIsError = true;
+    }
+    _downloadingUpdate = false;
+    _updateDownloadProgress = null;
+    _notify();
+    return _downloadedUpdatePath != null;
+  }
+
+  /// Opens Android's system installer for the verified update package.
+  Future<bool> installDownloadedUpdate() async {
+    final path = _downloadedUpdatePath;
+    if (path == null || _downloadingUpdate) return false;
+    ApkInstallOutcome outcome;
+    try {
+      outcome = await gateway.installUpdateApk(path);
+    } catch (_) {
+      outcome = ApkInstallOutcome.failed;
+    }
+    switch (outcome) {
+      case ApkInstallOutcome.started:
+        _updateMessage = '已打开系统安装程序，请按提示完成安装。';
+        _updateMessageIsError = false;
+      case ApkInstallOutcome.permissionRequired:
+        _updateMessage = '请在系统设置中允许 ThemeShift 安装未知应用，返回后再点“安装更新”。';
+        _updateMessageIsError = true;
+      case ApkInstallOutcome.failed:
+        _updateMessage = '无法打开系统安装程序，请稍后重试，或在浏览器中打开下载页。';
+        _updateMessageIsError = true;
+    }
+    _notify();
+    return outcome == ApkInstallOutcome.started;
   }
 
   // --------------------------------------------------------------- form state

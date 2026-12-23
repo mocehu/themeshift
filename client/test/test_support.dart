@@ -11,6 +11,8 @@ import 'package:themeshift_client/core/file_gateway.dart';
 import 'package:themeshift_client/core/mapping.dart';
 import 'package:themeshift_client/core/models.dart';
 import 'package:themeshift_client/core/strategy_sync.dart';
+import 'package:themeshift_client/core/update_check.dart';
+import 'package:themeshift_client/core/update_download.dart';
 import 'package:themeshift_client/core/zip_safety.dart';
 
 String loadMappingJson() =>
@@ -65,6 +67,7 @@ String updateManifestJson({
   String? sha256,
   int size = 38000000,
   String notes = '测试版本',
+  List<String> mirrorUrls = const [],
 }) {
   return jsonEncode({
     'schema': 1,
@@ -79,6 +82,7 @@ String updateManifestJson({
     'size': size,
     'published_at': '2026-12-23T08:00:00Z',
     'notes': notes,
+    if (mirrorUrls.isNotEmpty) 'apk_mirrors': mirrorUrls,
   });
 }
 
@@ -161,6 +165,9 @@ class FakeDeviceFileGateway implements DeviceFileGateway {
   String? sharedPath;
   String? sharedSubject;
   String? sharedMimeType;
+  ApkInstallOutcome installOutcome = ApkInstallOutcome.started;
+  final List<String> installedPaths = [];
+  Directory? _updateDirectory;
 
   @override
   Future<Directory> appDataDirectory() async {
@@ -202,6 +209,75 @@ class FakeDeviceFileGateway implements DeviceFileGateway {
     sharedPath = path;
     sharedSubject = subject;
     sharedMimeType = mimeType;
+  }
+
+  @override
+  Future<Directory> updateDownloadDirectory() async {
+    final directory =
+        _updateDirectory ??
+        Directory(p.join(dataDir.parent.path, 'update-cache'));
+    _updateDirectory = directory;
+    await directory.create(recursive: true);
+    return directory;
+  }
+
+  @override
+  Future<ApkInstallOutcome> installUpdateApk(String path) async {
+    installedPaths.add(path);
+    return installOutcome;
+  }
+}
+
+/// Simulates mirror download progress without network or disk writes.
+class FakeUpdateDownloader implements UpdateDownloader {
+  final List<AppRelease> releases = [];
+  final List<Directory> directories = [];
+  int downloadCount = 0;
+  Completer<void>? hold;
+  Object? error;
+
+  @override
+  Future<String> download(
+    AppRelease release, {
+    required Directory directory,
+    required UpdateProgressCallback onProgress,
+  }) async {
+    downloadCount++;
+    releases.add(release);
+    directories.add(directory);
+    final sourceCount = release.downloadUrls.length;
+    onProgress(
+      UpdateDownloadProgress(
+        received: 0,
+        total: release.size,
+        sourceIndex: 0,
+        sourceCount: sourceCount,
+      ),
+    );
+    onProgress(
+      UpdateDownloadProgress(
+        received: release.size ~/ 2,
+        total: release.size,
+        sourceIndex: 0,
+        sourceCount: sourceCount,
+      ),
+    );
+    if (hold != null) await hold!.future;
+    if (error != null) throw error!;
+    await directory.create(recursive: true);
+    final file = File(
+      p.join(directory.path, 'ThemeShift-Android-${release.version}.apk'),
+    );
+    await file.writeAsBytes(List<int>.filled(1024, 1));
+    onProgress(
+      UpdateDownloadProgress(
+        received: release.size,
+        total: release.size,
+        sourceIndex: 0,
+        sourceCount: sourceCount,
+      ),
+    );
+    return file.path;
   }
 }
 

@@ -100,7 +100,7 @@ jobs:
 
           SHA-256: $env:SHA256
 
-          安装包由 GitHub Actions 自动构建。下载后可在 Android 设备上手动安装，旧版本用户也可在应用内“设置 → 应用更新”检查更新。
+          安装包由 GitHub Actions 自动构建。可在应用内“设置 → 应用更新”检查并下载；应用会通过 HTTPS 多重线路下载并校验大小与 SHA-256，再交给系统安装器确认。
           "@
           $releases = @(gh release list --limit 100 --json tagName | ConvertFrom-Json)
           if ($LASTEXITCODE -ne 0) { throw "读取 GitHub Releases 失败。" }
@@ -131,16 +131,22 @@ jobs:
           git checkout -B main origin/main
           git pull --ff-only origin main
 
+          $canonical = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG/ThemeShift-Android-$env:VERSION.apk"
+          $mirrors = @(
+            "https://gh-proxy.com/$canonical"
+            "https://ghproxy.net/$canonical"
+          )
           $manifest = [ordered]@{
             schema = 1
             platform = "android"
             version = $env:VERSION
             version_code = [int]$env:BUILD_NUMBER
-            apk_url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG/ThemeShift-Android-$env:VERSION.apk"
+            apk_url = $mirrors[0]
+            apk_mirrors = @($mirrors[1..($mirrors.Count - 1)]) + @($canonical)
             sha256 = $env:SHA256.ToLowerInvariant()
             size = [long]$env:SIZE
             published_at = [DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ")
-            notes = "ThemeShift Android $env:VERSION 已发布。请在应用内打开 设置 → 应用更新 检查并下载。"
+            notes = "ThemeShift Android $env:VERSION 已发布。请在应用内打开 设置 → 应用更新 检查并下载，下载后由系统安装器确认安装。"
           }
           New-Item -ItemType Directory -Force -Path updates | Out-Null
           $json = ($manifest | ConvertTo-Json -Depth 4) -replace "`r`n", "`n"

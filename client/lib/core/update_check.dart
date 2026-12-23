@@ -2,8 +2,9 @@
 ///
 /// The manifest is served by GitHub raw with jsDelivr as a mirror, so checking
 /// for updates never depends on the rate-limited GitHub REST API. Releases are
-/// built and published by the Android GitHub Actions workflow; the APK itself
-/// is downloaded by the user's browser from the GitHub Releases page.
+/// built and published by the Android GitHub Actions workflow. The manifest
+/// may also list HTTPS download mirrors; the app verifies the APK's size and
+/// SHA-256 before handing it to Android's system installer.
 library;
 
 import 'dart:async';
@@ -14,6 +15,7 @@ import 'strategy_sync.dart';
 const appUpdateManifestSchema = 1;
 const maxUpdateManifestBytes = 64 * 1024;
 const maxUpdateNotesLength = 2000;
+const maxUpdateMirrors = 6;
 
 const defaultUpdateManifestUrls = <String>[
   'https://raw.githubusercontent.com/mocehu/themeshift/main/updates/android.json',
@@ -41,6 +43,7 @@ class AppRelease {
     required this.apkUrl,
     required this.sha256,
     required this.size,
+    this.mirrors = const [],
     this.publishedAt,
     this.notes = '',
   });
@@ -48,10 +51,23 @@ class AppRelease {
   final String version;
   final int versionCode;
   final Uri apkUrl;
+
+  /// Extra HTTPS download sources in preference order. Older manifests have
+  /// no mirrors and keep working with [apkUrl] alone.
+  final List<Uri> mirrors;
   final String sha256;
   final int size;
   final DateTime? publishedAt;
   final String notes;
+
+  /// Every download source, primary first, without duplicate URLs.
+  List<Uri> get downloadUrls {
+    final seen = <String>{};
+    return [
+      for (final uri in [apkUrl, ...mirrors])
+        if (seen.add(uri.toString())) uri,
+    ];
+  }
 
   factory AppRelease.fromJson(Object? value) {
     if (value is! Map) {
@@ -79,6 +95,24 @@ class AppRelease {
     final apkUrl = Uri.tryParse(rawUrl);
     if (apkUrl == null || apkUrl.scheme != 'https' || apkUrl.host.isEmpty) {
       throw const UpdateCheckException('更新清单缺少有效的安装包地址。');
+    }
+    final rawMirrors = map['apk_mirrors'];
+    final mirrors = <Uri>[];
+    if (rawMirrors != null) {
+      if (rawMirrors is! List || rawMirrors.length > maxUpdateMirrors) {
+        throw const UpdateCheckException('更新清单的安装包镜像地址无效。');
+      }
+      final seen = <String>{apkUrl.toString()};
+      for (final item in rawMirrors) {
+        if (item is! String || item.length > 1024) {
+          throw const UpdateCheckException('更新清单的安装包镜像地址无效。');
+        }
+        final mirror = Uri.tryParse(item);
+        if (mirror == null || mirror.scheme != 'https' || mirror.host.isEmpty) {
+          throw const UpdateCheckException('更新清单的安装包镜像地址无效。');
+        }
+        if (seen.add(mirror.toString())) mirrors.add(mirror);
+      }
     }
     final hash = map['sha256'];
     if (hash is! String || !_sha256Pattern.hasMatch(hash)) {
@@ -108,6 +142,7 @@ class AppRelease {
       version: version,
       versionCode: versionCode,
       apkUrl: apkUrl,
+      mirrors: List.unmodifiable(mirrors),
       sha256: hash,
       size: size,
       publishedAt: publishedAt,
@@ -135,7 +170,7 @@ class UpdateChecker {
   UpdateChecker({
     StrategyFetcher? fetcher,
     this.manifestUrls = defaultUpdateManifestUrls,
-    this.appVersion = '1.5.1',
+    this.appVersion = '1.6.0',
     DateTime Function()? now,
   }) : fetcher = fetcher ?? const HttpStrategyFetcher(),
        _now = now ?? DateTime.now;
@@ -178,7 +213,7 @@ class UpdateChecker {
           return UpdateCheckResult(
             release: release,
             updateAvailable: true,
-            message: '发现新版本 ${release.version}，可打开下载页面获取安装包。',
+            message: '发现新版本 ${release.version}，可以下载并安装更新。',
             checkedAt: checkedAt,
           );
         }

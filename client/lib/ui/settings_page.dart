@@ -158,13 +158,64 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                 ],
                 if (controller.availableUpdate != null) ...[
-                  const SizedBox(height: 10),
-                  FButton(
-                    key: const Key('app_update_download_button'),
-                    onPress: controller.openUpdateDownload,
-                    prefix: const Icon(FLucideIcons.externalLink, size: 16),
-                    child: Text('下载新版本 ${controller.availableUpdate!.version}'),
-                  ),
+                  if (controller.downloadingUpdate) ...[
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            controller.updateDownloadProgress != null &&
+                                    controller.updateDownloadProgress! >= 1
+                                ? '正在校验安装包…'
+                                : '正在下载更新…',
+                            style: theme.typography.body.sm,
+                          ),
+                        ),
+                        Text(
+                          '${((controller.updateDownloadProgress ?? 0) * 100).round()}%',
+                          style: theme.typography.body.sm,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    FDeterminateProgress(
+                      value: controller.updateDownloadProgress ?? 0,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      '下载完成后会校验大小与 SHA-256，再交给你确认安装。',
+                      style: theme.typography.body.xs,
+                    ),
+                  ] else ...[
+                    const SizedBox(height: 10),
+                    if (controller.updateDownloaded) ...[
+                      FButton(
+                        key: const Key('app_update_install_button'),
+                        onPress: controller.installDownloadedUpdate,
+                        prefix: const Icon(FLucideIcons.packageCheck, size: 16),
+                        child: Text(
+                          '安装新版本 ${controller.availableUpdate!.version}',
+                        ),
+                      ),
+                    ] else
+                      FButton(
+                        key: const Key('app_update_download_button'),
+                        onPress: controller.downloadUpdate,
+                        prefix: const Icon(FLucideIcons.download, size: 16),
+                        child: Text(
+                          '下载新版本 ${controller.availableUpdate!.version}',
+                        ),
+                      ),
+                    const SizedBox(height: 8),
+                    FButton(
+                      key: const Key('app_update_browser_button'),
+                      variant: FButtonVariant.ghost,
+                      size: FButtonSizeVariant.sm,
+                      onPress: controller.openUpdateDownload,
+                      prefix: const Icon(FLucideIcons.externalLink, size: 16),
+                      child: const Text('改用浏览器下载'),
+                    ),
+                  ],
                 ],
               ],
             ),
@@ -302,7 +353,7 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
         const SizedBox(height: 12),
         Text(
-          '策略与更新清单仅通过 HTTPS 从 GitHub 获取；文件不会上传。',
+          '策略与更新清单仅通过 HTTPS 获取；可选加速镜像只用于下载公开文件，应用不会上传你的内容。',
           textAlign: TextAlign.center,
           style: theme.typography.body.xs,
         ),

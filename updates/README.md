@@ -16,14 +16,17 @@
 | `platform` | 固定为 `android` |
 | `version` | 应用版本号，需与 `client/pubspec.yaml` 的 `version` 一致 |
 | `version_code` | Android 构建编号，对应 `version+x` 中的 `x` |
-| `apk_url` | GitHub Release 中安装包的 HTTPS 地址 |
+| `apk_url` | 主下载线路的 HTTPS 地址（当前为 `gh-proxy.com` 的 Release 镜像） |
+| `apk_mirrors` | 可选备用下载线路（当前为 `ghproxy.net` 镜像与 GitHub Release 直连）；客户端按 `apk_url` 后接 `apk_mirrors` 的顺序逐条回退 |
 | `sha256` | 安装包 SHA-256（小写十六进制） |
 | `size` | 安装包字节数 |
 | `published_at` | 发布时间（UTC，ISO 8601） |
 | `notes` | 版本说明 |
 
+客户端的“下载新版本”会按顺序尝试 `apk_url` 与 `apk_mirrors` 中的 HTTPS 地址，所有线路都使用同一份 `sha256` 与 `size` 校验；只有校验通过的安装包才会交给 Android 系统安装器。若全部线路失败，界面仍提供“改用浏览器下载”入口。
+
 发布流程：
 
-1. 更新 `client/pubspec.yaml` 的版本号（例如 `1.5.1+7`）并提交到 `main`。
-2. 推送匹配的标签：`git tag v1.5.1 && git push origin v1.5.1`。
+1. 更新 `client/pubspec.yaml` 的版本号（例如 `1.6.0+8`）并提交到 `main`。
+2. 推送匹配的标签：`git tag v1.6.0 && git push origin v1.6.0`。
 3. 工作流构建 APK、上传构建产物、创建 GitHub Release，并把清单提交回 `main`。

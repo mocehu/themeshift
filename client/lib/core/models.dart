@@ -110,7 +110,7 @@ class ServiceCatalog {
       platforms.where((platform) => platform.canWrite).toList(growable: false);
 
   static const builtIn = ServiceCatalog(
-    version: '1.5.1',
+    version: '1.6.0',
     platforms: [
       PlatformInfo(
         id: 'xiaomi',

@@ -1,7 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Only the strategy manifest and JSON are downloaded. Theme files are
-         never uploaded and all conversion still runs on-device. -->
+    <!-- Strategy/update manifests and user-requested update packages are
+         downloaded. Theme files are never uploaded; conversion stays on-device. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- The user must explicitly confirm each update in Android's installer. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <application
         android:label="ThemeShift"
         android:name="${applicationName}"
@@ -33,6 +35,15 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths" />
+        </provider>
     </application>
     <queries>
         <intent>

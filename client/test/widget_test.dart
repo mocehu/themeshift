@@ -12,6 +12,7 @@ import 'package:themeshift_client/core/models.dart';
 import 'package:themeshift_client/core/strategy_sync.dart';
 import 'package:themeshift_client/core/theme_shift_controller.dart';
 import 'package:themeshift_client/core/update_check.dart';
+import 'package:themeshift_client/core/update_download.dart';
 
 import 'test_support.dart';
 
@@ -69,6 +70,7 @@ void main() {
     StrategySyncService? strategySync,
     bool autoSyncStrategy = false,
     UpdateChecker? updateChecker,
+    UpdateDownloader? updateDownloader,
   }) async {
     final temp = createTempDirectory('themeshift-widget-');
     addTearDown(() {
@@ -86,6 +88,7 @@ void main() {
       strategySync: strategySync,
       autoSyncStrategy: autoSyncStrategy,
       updateChecker: updateChecker,
+      updateDownloader: updateDownloader,
     );
     addTearDown(controller.dispose);
     await tester.runAsync(() => controller.bootstrap());
@@ -578,7 +581,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('settings page checks app updates and opens the download page', (
+  testWidgets('settings page downloads an update and opens the installer', (
     tester,
   ) async {
     await setPhoneSize(tester);
@@ -586,8 +589,13 @@ void main() {
     final fetcher = FakeStrategyFetcher()..hold = Completer<void>();
     fetcher.putText(
       manifestUrl,
-      updateManifestJson(version: '1.6.0', versionCode: 7),
+      updateManifestJson(
+        version: '1.7.0',
+        versionCode: 8,
+        mirrorUrls: const ['https://mirror.test/app.apk'],
+      ),
     );
+    final downloader = FakeUpdateDownloader()..hold = Completer<void>();
     final harness = await createHarness(
       tester,
       updateChecker: UpdateChecker(
@@ -595,6 +603,7 @@ void main() {
         manifestUrls: [manifestUrl],
         appVersion: ServiceCatalog.builtIn.version,
       ),
+      updateDownloader: downloader,
     );
     final controller = harness.controller;
     await tester.pumpWidget(ThemeShiftApp(controller: controller));
@@ -606,7 +615,7 @@ void main() {
       find.byKey(const Key('app_update_check_button')),
     );
     await tester.pumpAndSettle();
-    expect(find.text('当前版本 v1.5.1'), findsOneWidget);
+    expect(find.text('当前版本 v1.6.0'), findsOneWidget);
     expect(find.byKey(const Key('app_update_download_button')), findsNothing);
 
     await tester.tap(find.byKey(const Key('app_update_check_button')));
@@ -616,19 +625,54 @@ void main() {
     fetcher.hold!.complete();
     await _pumpUntil(tester, () => controller.updateMessage != null);
     await tester.pumpAndSettle();
-    expect(find.textContaining('发现新版本 1.6.0'), findsOneWidget);
+    expect(find.textContaining('发现新版本 1.7.0'), findsOneWidget);
     expect(find.text('可更新'), findsOneWidget);
     await tester.ensureVisible(
       find.byKey(const Key('app_update_download_button')),
     );
     await tester.pumpAndSettle();
-    expect(find.text('下载新版本 1.6.0'), findsOneWidget);
+    expect(find.text('下载新版本 1.7.0'), findsOneWidget);
+    expect(find.text('改用浏览器下载'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('app_update_download_button')));
+    await tester.pump();
+    await _pumpUntil(tester, () => controller.updateDownloadProgress == 0.5);
+    await tester.pump();
+    expect(find.text('正在下载更新…'), findsOneWidget);
+    expect(find.text('50%'), findsOneWidget);
+    expect(controller.downloadingUpdate, isTrue);
+    expect(downloader.downloadCount, 1);
+    expect(downloader.releases.single.downloadUrls, hasLength(2));
+
+    downloader.hold!.complete();
+    await _pumpUntil(
+      tester,
+      () => controller.updateDownloaded && !controller.downloadingUpdate,
+    );
+    await tester.pumpAndSettle();
+    expect(controller.updateMessage, '安装包下载并校验完成，可以安装更新。');
+    expect(find.text('安装新版本 1.7.0'), findsOneWidget);
+    expect(find.byKey(const Key('app_update_download_button')), findsNothing);
+    await tester.ensureVisible(
+      find.byKey(const Key('app_update_install_button')),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('app_update_install_button')));
+    await tester.pumpAndSettle();
+    expect(harness.gateway.installedPaths, hasLength(1));
+    expect(downloader.directories.single.path, contains('update-cache'));
+    expect(controller.updateMessage, '已打开系统安装程序，请按提示完成安装。');
+
+    await tester.ensureVisible(
+      find.byKey(const Key('app_update_browser_button')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('app_update_browser_button')));
     await tester.pumpAndSettle();
     expect(harness.gateway.openedUrls, [
       'https://github.com/mocehu/themeshift/releases/download/'
-          'v1.6.0/ThemeShift-Android-1.6.0.apk',
+          'v1.7.0/ThemeShift-Android-1.7.0.apk',
     ]);
     expect(tester.takeException(), isNull);
   });
