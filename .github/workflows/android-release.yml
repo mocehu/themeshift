@@ -137,7 +137,7 @@ jobs:
             sha256 = $env:SHA256.ToLowerInvariant()
             size = [long]$env:SIZE
             published_at = [DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ")
-            notes = "ThemeShift Android $env:VERSION 已发布。打开“平台能力 → 应用更新”即可检查并下载。"
+            notes = "ThemeShift Android $env:VERSION 已发布。请在应用内打开 平台能力 → 应用更新 检查并下载。"
           }
           New-Item -ItemType Directory -Force -Path updates | Out-Null
           $json = ($manifest | ConvertTo-Json -Depth 4) -replace "`r`n", "`n"
