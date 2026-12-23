@@ -100,7 +100,7 @@ Android Gradle Plugin 与 Dart AOT 快照器在 Windows 上对非 ASCII 路径�
 pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/build_android.ps1
 ```
 
-脚本会复制到 ASCII 临时目录、构建 release APK，并按 `client/pubspec.yaml` 的版本号复制到 `dist/ThemeShift-Android-<版本>.apk`（当前为 `1.3.0`）。需要代理时可传入 `-ProxyUrl http://127.0.0.1:7890`。
+脚本会复制到 ASCII 临时目录、构建 release APK，并按 `client/pubspec.yaml` 的版本号复制到 `dist/ThemeShift-Android-<版本>.apk`（当前为 `1.4.0`）。需要代理时可传入 `-ProxyUrl http://127.0.0.1:7890`。
 
 ### GitHub Actions 自动构建与发布
 
