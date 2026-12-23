@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "platform": "android",
-  "version": "1.4.0",
-  "version_code": 5,
-  "apk_url": "https://github.com/mocehu/themeshift/releases/download/v1.4.0/ThemeShift-Android-1.4.0.apk",
-  "sha256": "c13a96bee0fe2c8acb6a79f77db27bd88aacf6a105ae3fc143f2fb8277b63bdb",
-  "size": 60742160,
-  "published_at": "2026-12-23T08:22:11Z",
-  "notes": "ThemeShift Android 1.4.0 已发布。请在应用内打开 平台能力 → 应用更新 检查并下载。"
+  "version": "1.5.0",
+  "version_code": 6,
+  "apk_url": "https://github.com/mocehu/themeshift/releases/download/v1.5.0/ThemeShift-Android-1.5.0.apk",
+  "sha256": "1d075ad41ee45eea6c77106829b43ebde12a77cd94865fd202d8a8e43450a30e",
+  "size": 60741924,
+  "published_at": "2026-12-23T09:19:58Z",
+  "notes": "ThemeShift Android 1.5.0 已发布。请在应用内打开 平台能力 → 应用更新 检查并下载。"
 }
