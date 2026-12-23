@@ -252,9 +252,16 @@ void main() {
         matchesGoldenFile('$_goldenDir/mobile-task-artifacts.png'),
       );
 
-      await tester.runAsync(() => controller.newTask());
+      await tester.ensureVisible(find.byKey(const Key('task_list_button')));
       await tester.pumpAndSettle();
-      controller.selectTab(1);
+      await tester.tap(find.byKey(const Key('task_list_button')));
+      await _pumpUntil(
+        tester,
+        () =>
+            controller.job == null &&
+            controller.history.length == 1 &&
+            find.text('最近完成的任务').evaluate().isNotEmpty,
+      );
       await tester.pumpAndSettle();
       await expectLater(
         find.byType(MaterialApp),
@@ -316,4 +323,19 @@ void main() {
       );
     });
   }, skip: !hasFont);
+}
+
+Future<void> _pumpUntil(
+  WidgetTester tester,
+  bool Function() condition, {
+  int maxAttempts = 80,
+}) async {
+  for (var attempt = 0; attempt < maxAttempts; attempt++) {
+    if (condition()) return;
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+  }
+  await tester.pump();
 }

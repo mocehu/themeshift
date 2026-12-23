@@ -56,15 +56,15 @@
 - 图标边距 0–72 px 滑块与实时内容区预览、主题元数据覆盖、只分析模式都收在可展开的“图标与输出”“主题信息”区域中，不影响默认的一步式流程；
 - 在后台 isolate 中执行本地转换，显示阶段、百分比、映射统计、自检与警告；
 - 半透明图标采用预乘 alpha 缩放避免暗边；文件选择缓存有大小上限与失败清理，输出先暂存并带失败回滚保护；
-- 通过系统分享面板导出主题包与映射报告，保留最近 5 个历史任务，支持清理与中断恢复提示；
+- 通过系统分享面板导出主题包与映射报告，保留最近 5 个历史任务，支持清理与中断恢复提示；完成或失败的任务右上角有“任务列表”按钮，一步归档当前结果并回到最近任务，点开即可恢复查看；
 - 在“设置”中手动检查应用更新：读取 HTTPS 更新清单，发现新版本后通过系统浏览器打开 GitHub Release 下载页，下载与安装由用户完成，不静默下载或自动安装。
 
 **文件不离开设备，策略可云端更新**：release APK 仅申请用于 HTTPS 请求的 `INTERNET` 权限，不需要启动 Python 服务。移植匹配规则独立于应用版本发布：客户端启动时及在“设置”中手动点击后拉取最新策略，校验通过后用于下一个任务，无需重新安装 APK。应用新版本通过 `updates/android.json` 通知，用户在“设置 → 应用更新”中手动检查并到浏览器下载安装包。只有主动点击 `mtztheme.com` 素材入口或“下载新版本”时才会调用系统浏览器。
 
-工作区提供可直接侧载安装的 APK（Android 7.0+，`com.themeshift.client` 1.5.0，使用项目固定调试证书签名）：
+工作区提供可直接侧载安装的 APK（Android 7.0+，`com.themeshift.client` 1.5.1，使用项目固定调试证书签名）：
 
 ```powershell
-adb install -r dist/ThemeShift-Android-1.5.0.apk
+adb install -r dist/ThemeShift-Android-1.5.1.apk
 ```
 
 ### 云端移植策略
@@ -76,7 +76,7 @@ adb install -r dist/ThemeShift-Android-1.5.0.apk
 ### 应用更新与 GitHub Actions 自动构建
 
 - [`.github/workflows/android-release.yml`](.github/workflows/android-release.yml) 在推送到 `main`、推送 `v*` 标签或手动触发时，在 `windows-latest` 上使用 Flutter 3.44.0 / Temurin JDK 21 执行静态检查并构建 release APK，APK 作为 Actions 构建产物上传。构建脚本仍为 [`scripts/build_android.ps1`](scripts/build_android.ps1)，适用于含中文的本地工作区路径。
-- 推送与 `client/pubspec.yaml` 版本一致的标签（例如版本 `1.5.0+6` 对应 `v1.5.0`）时，工作流会创建 GitHub Release、上传 APK，并在构建成功后把新的版本、下载地址、SHA-256、大小与发布时间提交到 [`updates/android.json`](updates/android.json)。客户端不需要更新即可继续读取这份清单，因此后续发布只需推送新标签，无需重新安装旧版应用来获得“检查更新”的能力。
+- 推送与 `client/pubspec.yaml` 版本一致的标签（例如版本 `1.5.1+7` 对应 `v1.5.1`）时，工作流会创建 GitHub Release、上传 APK，并在构建成功后把新的版本、下载地址、SHA-256、大小与发布时间提交到 [`updates/android.json`](updates/android.json)。客户端不需要更新即可继续读取这份清单，因此后续发布只需推送新标签，无需重新安装旧版应用来获得“检查更新”的能力。
 - 应用内更新清单固定从 `https://raw.githubusercontent.com/mocehu/themeshift/main/updates/android.json` 读取，失败时回退到 jsDelivr 镜像。客户端只接受 HTTPS，校验字段与版本号后提示是否有新版本；“下载新版本”只负责用系统浏览器打开 GitHub Release 下载页，不会在应用内下载、静默安装或绕过系统安装确认。清单字段与发布步骤见 [`updates/README.md`](updates/README.md)。
 - 本地与 CI 的 release 构建统一使用仓库内公开的 `client/android/app/debug.keystore`（调试证书，仅用于侧载构建与可重复升级），不使用或提交正式签名私钥。若要上架应用商店或改用正式签名，需要替换签名配置；由于签名证书会变化，旧版用户需先卸载或重新安装一次。
 

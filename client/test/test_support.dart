@@ -59,7 +59,7 @@ String strategyManifestJson({
 }
 
 String updateManifestJson({
-  String version = '1.5.0',
+  String version = '1.5.1',
   int versionCode = 6,
   String apkUrl = '',
   String? sha256,

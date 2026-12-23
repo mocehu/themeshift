@@ -24,6 +24,6 @@
 
 发布流程：
 
-1. 更新 `client/pubspec.yaml` 的版本号（例如 `1.5.0+6`）并提交到 `main`。
-2. 推送匹配的标签：`git tag v1.5.0 && git push origin v1.5.0`。
+1. 更新 `client/pubspec.yaml` 的版本号（例如 `1.5.1+7`）并提交到 `main`。
+2. 推送匹配的标签：`git tag v1.5.1 && git push origin v1.5.1`。
 3. 工作流构建 APK、上传构建产物、创建 GitHub Release，并把清单提交回 `main`。

@@ -268,6 +268,53 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('completed task returns to the task list and reopens from it', (
+    tester,
+  ) async {
+    await setPhoneSize(tester);
+    final harness = await createHarness(tester);
+    final controller = harness.controller;
+    await tester.pumpWidget(ThemeShiftApp(controller: controller));
+    await tester.pumpAndSettle();
+    await pickAndSubmitDemo(tester, controller);
+    expect(controller.job?.status, 'succeeded');
+    expect(find.byKey(const Key('task_list_button')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('task_list_button')));
+    await _pumpUntil(
+      tester,
+      () =>
+          controller.job == null &&
+          controller.history.length == 1 &&
+          find.text('最近完成的任务').evaluate().isNotEmpty,
+    );
+    await tester.pumpAndSettle();
+
+    expect(controller.job, isNull);
+    expect(controller.activeTab, 1);
+    expect(controller.history, hasLength(1));
+    final archivedId = controller.history.single.id;
+    expect(find.text('最近完成的任务'), findsOneWidget);
+    expect(find.text('晨光图标'), findsOneWidget);
+    expect(find.byKey(const Key('task_list_button')), findsNothing);
+    expect(find.byKey(const Key('new_task_from_history')), findsOneWidget);
+
+    await tester.tap(find.text('晨光图标'));
+    await _pumpUntil(
+      tester,
+      () =>
+          controller.job?.id == archivedId &&
+          find.text('移植结果').evaluate().isNotEmpty,
+    );
+    await tester.pumpAndSettle();
+
+    expect(controller.job?.id, archivedId);
+    expect(controller.activeTab, 1);
+    expect(controller.history, isEmpty);
+    expect(find.text('移植结果'), findsOneWidget);
+    expect(find.byKey(const Key('task_list_button')), findsOneWidget);
+  });
+
   testWidgets('about sheet explains local processing and strategy sync', (
     tester,
   ) async {
@@ -319,6 +366,7 @@ void main() {
     expect(find.text('读取源主题 (Xiaomi / MIUI)'), findsOneWidget);
     expect(find.text('10%'), findsOneWidget);
     expect(find.text('清理任务文件'), findsNothing);
+    expect(find.byKey(const Key('task_list_button')), findsNothing);
 
     completer.completeError(
       const ConversionException('source_format', '源主题包已损坏。'),
@@ -332,6 +380,7 @@ void main() {
     expect(find.textContaining('源主题包已损坏。'), findsOneWidget);
     expect(find.text('未能完成'), findsWidgets);
     expect(find.byKey(const Key('new_task_button')), findsOneWidget);
+    expect(find.byKey(const Key('task_list_button')), findsOneWidget);
   });
 
   testWidgets('delete confirmation uses Forui dialog layout and styles', (
@@ -557,7 +606,7 @@ void main() {
       find.byKey(const Key('app_update_check_button')),
     );
     await tester.pumpAndSettle();
-    expect(find.text('当前版本 v1.5.0'), findsOneWidget);
+    expect(find.text('当前版本 v1.5.1'), findsOneWidget);
     expect(find.byKey(const Key('app_update_download_button')), findsNothing);
 
     await tester.tap(find.byKey(const Key('app_update_check_button')));

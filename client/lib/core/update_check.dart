@@ -135,7 +135,7 @@ class UpdateChecker {
   UpdateChecker({
     StrategyFetcher? fetcher,
     this.manifestUrls = defaultUpdateManifestUrls,
-    this.appVersion = '1.5.0',
+    this.appVersion = '1.5.1',
     DateTime Function()? now,
   }) : fetcher = fetcher ?? const HttpStrategyFetcher(),
        _now = now ?? DateTime.now;

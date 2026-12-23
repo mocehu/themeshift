@@ -26,6 +26,20 @@ class _TaskPageState extends State<TaskPage> {
     super.dispose();
   }
 
+  void _scrollToTop() {
+    if (_scrollController.hasClients) _scrollController.jumpTo(0);
+  }
+
+  Future<void> _showTaskList() async {
+    _scrollToTop();
+    await widget.controller.showTaskList();
+  }
+
+  Future<void> _openHistoryTask(String id) async {
+    _scrollToTop();
+    await widget.controller.openHistoryJob(id);
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
@@ -34,10 +48,23 @@ class _TaskPageState extends State<TaskPage> {
     return PageScroll(
       controller: _scrollController,
       children: [
-        Text('任务', style: theme.typography.display.xl),
+        Row(
+          children: [
+            Expanded(child: Text('任务', style: theme.typography.display.xl)),
+            if (job != null && !job.isActive && !c.deleting)
+              FButton(
+                key: const Key('task_list_button'),
+                variant: FButtonVariant.ghost,
+                size: FButtonSizeVariant.sm,
+                onPress: _showTaskList,
+                prefix: const Icon(FLucideIcons.list, size: 16),
+                child: const Text('任务列表'),
+              ),
+          ],
+        ),
         const SizedBox(height: 16),
         if (job == null)
-          _NoCurrentJob(controller: c)
+          _NoCurrentJob(controller: c, onOpenHistory: _openHistoryTask)
         else
           _JobView(controller: c, job: job),
       ],
@@ -46,9 +73,10 @@ class _TaskPageState extends State<TaskPage> {
 }
 
 class _NoCurrentJob extends StatelessWidget {
-  const _NoCurrentJob({required this.controller});
+  const _NoCurrentJob({required this.controller, required this.onOpenHistory});
 
   final ThemeShiftController controller;
+  final void Function(String id) onOpenHistory;
 
   @override
   Widget build(BuildContext context) {
@@ -132,7 +160,7 @@ class _NoCurrentJob extends StatelessWidget {
                 semanticsLabel: '移除历史任务',
                 child: const Icon(FLucideIcons.trash2),
               ),
-              onPress: () => controller.openHistoryJob(job.id),
+              onPress: () => onOpenHistory(job.id),
             ),
           ),
           const SizedBox(height: 8),

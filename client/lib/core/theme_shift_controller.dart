@@ -897,12 +897,19 @@ class ThemeShiftController extends ChangeNotifier {
     }
   }
 
-  Future<void> newTask() async {
+  /// Archives the current task and returns to the task list without leaving
+  /// the task tab. A finished task stays available as the newest history entry
+  /// and can be reopened from the list. Active tasks cannot be closed.
+  Future<void> showTaskList() => _closeTask(goToWorkbench: false);
+
+  /// Archives the current task and opens a fresh conversion on the workbench.
+  Future<void> newTask() => _closeTask(goToWorkbench: true);
+
+  Future<void> _closeTask({required bool goToWorkbench}) async {
     if (isLocked) return;
     final job = _job;
     var previous = _selectedFile;
     if (job != null) {
-      if (job.isActive) return;
       try {
         if (job.isSucceeded) {
           _history.removeWhere((item) => item.id == job.id);
@@ -924,7 +931,7 @@ class ThemeShiftController extends ChangeNotifier {
     _taskNotice = null;
     _resetForm();
     await _discardPickedFile(previous);
-    _activeTab = 0;
+    _activeTab = goToWorkbench ? 0 : 1;
     _notify();
   }
 

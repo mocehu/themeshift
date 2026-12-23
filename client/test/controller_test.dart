@@ -197,6 +197,44 @@ void main() {
     expect(controller.history.single.dryRun, isTrue);
   });
 
+  test('returns to the task list and reopens the archived result', () async {
+    final temp = createTempDirectory('themeshift-task-list-');
+    addTearDown(() => temp.deleteSync(recursive: true));
+    final gateway = FakeDeviceFileGateway(
+      dataDir: Directory(p.join(temp.path, 'data')),
+      pickedFile: selectedFileFor('test/fixtures/browser-fixture.mtz'),
+    );
+    final controller = makeController(
+      dataDir: gateway.dataDir,
+      gateway: gateway,
+    );
+    addTearDown(controller.dispose);
+    await controller.bootstrap();
+    await controller.pickFile();
+    controller.setIconMargin(6);
+    await controller.submitJob();
+    final job = controller.job!;
+    expect(job.status, 'succeeded');
+    expect(controller.activeTab, 1);
+
+    await controller.showTaskList();
+    expect(controller.job, isNull);
+    expect(controller.activeTab, 1);
+    expect(controller.history, hasLength(1));
+    expect(controller.history.single.id, job.id);
+    expect(controller.selectedFile, isNull);
+    expect(
+      File(p.join(gateway.dataDir.path, 'last_job.json')).existsSync(),
+      isFalse,
+    );
+
+    await controller.openHistoryJob(job.id);
+    expect(controller.job?.id, job.id);
+    expect(controller.activeTab, 1);
+    expect(controller.history, isEmpty);
+    expect(controller.job?.result?.iconMargin, 6);
+  });
+
   test('persists failures and lets the user start a fresh task', () async {
     final temp = createTempDirectory('themeshift-fail-');
     addTearDown(() => temp.deleteSync(recursive: true));

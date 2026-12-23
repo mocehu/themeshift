@@ -30,7 +30,7 @@
 
 ## 功能
 
-- **单页移植**：在“移植”页选择 `.mtz` 后，方向与默认参数自动就绪，点“开始移植”即可；“图标与输出”“主题信息”两个可折叠区域按需展开，不再需要逐步翻页。转换完成后自动进入结果，历史任务集中到“任务”页。
+- **单页移植**：在“移植”页选择 `.mtz` 后，方向与默认参数自动就绪，点“开始移植”即可；“图标与输出”“主题信息”两个可折叠区域按需展开，不再需要逐步翻页。转换完成后自动进入结果，历史任务集中到“任务”页；完成或失败任务的右上角有“任务列表”按钮，一步归档并返回最近任务。
 - **真正的本地业务**：Dart 移植了现有转换核心，包括 MTZ 读取、包名映射、图标归一化、动态资源映射、荣耀描述文件、四张预览图、`.hnt` 打包和输出回读自检。
 - **云端策略同步**：移植匹配规则独立于应用版本发布。启动时及在“设置”中点击“检查策略更新”后，从云端拉取带 SHA-256 校验的策略；校验通过后保存到本地缓存并用于下一个任务，无需重新安装应用。无网络时使用缓存或应用内置策略。
 - **应用更新检查**：在“设置 → 应用更新”中手动检查。客户端读取 GitHub 上的更新清单（主源失败时回退 jsDelivr 镜像），校验字段并与当前应用版本比较；发现新版本后由系统浏览器打开 GitHub Release 下载页，下载和安装均由用户手动完成，不自动下载或静默安装。
@@ -48,11 +48,11 @@
 ## 安装
 
 - 系统要求：Android 7.0+（API 24），支持 `arm64-v8a`、`armeabi-v7a`、`x86_64`。
-- 工作区内已构建的 APK：`dist/ThemeShift-Android-1.5.0.apk`（`com.themeshift.client`，`versionName 1.5.0`）。
+- 工作区内已构建的 APK：`dist/ThemeShift-Android-1.5.1.apk`（`com.themeshift.client`，`versionName 1.5.1`）。
 - 安装方式：把 APK 复制到手机后允许“安装未知应用”，或连接设备后运行：
 
 ```powershell
-adb install -r dist/ThemeShift-Android-1.5.0.apk
+adb install -r dist/ThemeShift-Android-1.5.1.apk
 ```
 
 > 当前交付 APK 与 CI 构建共用项目内公开的调试证书（`android/app/debug.keystore`），用于直接侧载安装与覆盖升级，不用于应用商店发布。详见下方“构建与签名”。
@@ -64,7 +64,7 @@ adb install -r dist/ThemeShift-Android-1.5.0.apk
 3. **按需调整**：点开“图标与输出”，可拖动图标边距滑块（0–72 px，默认 10 px，实时预览内容区变化），或打开“只分析，不生成主题包”查看映射统计和警告；点开“主题信息”，可选填主题名称、英文名称、设计师、版本号、中英文简介，留空沿用源主题信息。
 4. **开始移植**：转换在后台 isolate 中执行，可切到其他页面；完成后自动进入“任务”页，显示结果文件、自检、警告与统计，并会把成功任务收进历史记录。
 5. **分享 / 另存**：主题包与映射报告分别通过系统分享面板导出；“转换统计”“主题信息”“任务详情”可在结果下方按需展开。导出文件名只使用 ASCII 字符：主题包为 `<标题片段>_honor_icons.hnt`，映射报告为 `<标题片段>_honor_icon_mapping.txt`；标题片段取自标题中的 ASCII 字母、数字与 `.`、`-`、`_`，没有可用字符时使用 `theme`（包内及界面显示的中文主题名不受影响）。
-6. **管理任务**：在“任务”页底部可“新建移植”或“清理任务文件”；清理会删除应用专属目录中的输出与记录，需二次确认。没有进行中的任务时，这里显示最近完成的任务，可直接打开或移除。
+6. **管理任务**：完成或失败的任务右上角有“任务列表”，点一下即可归档当前结果并回到最近任务（停留在“任务”页，不用切换标签）；点开某条历史即可恢复完整结果。任务底部还可以“新建移植”或“清理任务文件”；清理会删除应用专属目录中的输出与记录，需二次确认。没有进行中的任务时，这里显示最近完成的任务，可直接打开或移除。
 7. **检查更新**：到“设置”页点“检查策略更新”或“检查应用更新”。若发现新版本，点“下载新版本”会在系统浏览器中打开 GitHub Release 的 APK 下载页；下载后按系统提示安装即可，应用不会自动下载或安装 APK。
 
 ## 云端移植策略
@@ -109,17 +109,17 @@ Android Gradle Plugin 与 Dart AOT 快照器在 Windows 上对非 ASCII 路径�
 pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/build_android.ps1
 ```
 
-脚本会复制到 ASCII 临时目录、构建 release APK，并按 `client/pubspec.yaml` 的版本号复制到 `dist/ThemeShift-Android-<版本>.apk`（当前为 `1.5.0`）。需要代理时可传入 `-ProxyUrl http://127.0.0.1:7890`。
+脚本会复制到 ASCII 临时目录、构建 release APK，并按 `client/pubspec.yaml` 的版本号复制到 `dist/ThemeShift-Android-<版本>.apk`（当前为 `1.5.1`）。需要代理时可传入 `-ProxyUrl http://127.0.0.1:7890`。
 
 ### GitHub Actions 自动构建与发布
 
 - [`.github/workflows/android-release.yml`](../.github/workflows/android-release.yml) 在推送到 `main`、推送 `v*` 标签或手动触发时运行：在 `windows-latest` 上安装 Flutter 3.44.0 与 Temurin JDK 21，执行 `dart analyze lib test tool`，并用 `scripts/build_android.ps1` 构建 release APK。构建产物上传为 Actions artifact，名称为 `ThemeShift-Android-<版本>`。
-- 只有推送 `v*` 标签才会创建 GitHub Release 并更新更新清单：标签必须等于 `v` 加 `client/pubspec.yaml` 中的 `version`（如 `1.5.0+6` 对应 `v1.5.0`）。工作流会上传 APK、计算 SHA-256 与大小，并把版本、下载地址、校验值、发布时间等写入 [`updates/android.json`](../updates/android.json) 后提交回 `main`。
+- 只有推送 `v*` 标签才会创建 GitHub Release 并更新更新清单：标签必须等于 `v` 加 `client/pubspec.yaml` 中的 `version`（如 `1.5.1+7` 对应 `v1.5.1`）。工作流会上传 APK、计算 SHA-256 与大小，并把版本、下载地址、校验值、发布时间等写入 [`updates/android.json`](../updates/android.json) 后提交回 `main`。
 - 发布步骤：先把 `client/pubspec.yaml` 的版本改为新版本（同时更新 `lib/core/models.dart` 中的 `ServiceCatalog.builtIn.version`），提交并推送到 `main`；再推送匹配的标签，例如：
 
   ```powershell
-  git tag v1.5.0
-  git push origin v1.5.0
+  git tag v1.5.1
+  git push origin v1.5.1
   ```
 
   工作流完成后，`updates/android.json` 会出现在 `main` 上，`raw.githubusercontent.com` 主源与 jsDelivr 镜像随之更新；已安装的旧版本客户端无需重装即可检查到新版本。
