@@ -172,31 +172,44 @@ void main() {
     return (controller: controller, gateway: gateway, runner: runner);
   }
 
-  testWidgets('golden: workbench and settings', (tester) async {
+  testWidgets('golden: workbench empty, selected and options', (tester) async {
     await withShadows(() async {
       final setup = await harness(tester);
       final controller = setup.controller;
-      await tester.runAsync(() => controller.pickFile());
-      await tester.pumpAndSettle();
       await expectLater(
         find.byType(MaterialApp),
         matchesGoldenFile('$_goldenDir/mobile-workbench.png'),
       );
 
-      await tester.ensureVisible(find.byKey(const Key('next_step_button')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('next_step_button')));
-      await tester.pumpAndSettle();
-      controller.setIconMargin(6);
-      await tester.pumpAndSettle();
-      await tester.drag(
-        find.byType(SingleChildScrollView).first,
-        const Offset(0, -150),
-      );
+      await tester.runAsync(() => controller.pickFile());
       await tester.pumpAndSettle();
       await expectLater(
         find.byType(MaterialApp),
-        matchesGoldenFile('$_goldenDir/mobile-settings.png'),
+        matchesGoldenFile('$_goldenDir/mobile-workbench-selected.png'),
+      );
+
+      await tester.ensureVisible(find.text('图标与输出'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('图标与输出'));
+      await tester.pumpAndSettle();
+      controller.setIconMargin(6);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('dry_run_switch')));
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('$_goldenDir/mobile-workbench-options.png'),
+      );
+
+      await tester.ensureVisible(find.text('主题信息'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('主题信息'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('metadata_designer')));
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('$_goldenDir/mobile-workbench-metadata.png'),
       );
     });
   }, skip: !hasFont);
@@ -210,7 +223,6 @@ void main() {
       runner.completer = completer;
       await tester.runAsync(() => controller.pickFile());
       await tester.pumpAndSettle();
-      controller.nextStep();
       controller.setIconMargin(6);
       await tester.pumpAndSettle();
       await tester.runAsync(() async {
@@ -239,17 +251,37 @@ void main() {
         find.byType(MaterialApp),
         matchesGoldenFile('$_goldenDir/mobile-task-artifacts.png'),
       );
+
+      await tester.runAsync(() => controller.newTask());
+      await tester.pumpAndSettle();
+      controller.selectTab(1);
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('$_goldenDir/mobile-task-history.png'),
+      );
     });
   }, skip: !hasFont);
 
-  testWidgets('golden: platform capabilities', (tester) async {
+  testWidgets('golden: settings page', (tester) async {
     await withShadows(() async {
       final setup = await harness(tester);
       setup.controller.selectTab(2);
       await tester.pumpAndSettle();
       await expectLater(
         find.byType(MaterialApp),
-        matchesGoldenFile('$_goldenDir/mobile-capabilities.png'),
+        matchesGoldenFile('$_goldenDir/mobile-settings.png'),
+      );
+
+      await tester.ensureVisible(find.text('转换引擎与支持范围'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('转换引擎与支持范围'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('已注册平台'));
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('$_goldenDir/mobile-settings-engine.png'),
       );
     });
   }, skip: !hasFont);
@@ -270,7 +302,6 @@ void main() {
 
       await tester.runAsync(() => controller.pickFile());
       await tester.pumpAndSettle();
-      controller.nextStep();
       controller.setIconMargin(6);
       await tester.pumpAndSettle();
       await tester.runAsync(controller.submitJob);

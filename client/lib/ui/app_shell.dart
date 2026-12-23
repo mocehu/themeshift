@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
 import '../core/theme_shift_controller.dart';
-import 'capabilities_page.dart';
+import 'settings_page.dart';
 import 'task_page.dart';
 import 'widgets/forui_common.dart';
 import 'workbench_page.dart';
@@ -17,7 +17,7 @@ class AppShell extends StatelessWidget {
     final pages = <Widget>[
       WorkbenchPage(controller: controller),
       TaskPage(controller: controller),
-      CapabilitiesPage(controller: controller),
+      SettingsPage(controller: controller),
     ];
     return FScaffold(
       childPad: false,
@@ -37,20 +37,16 @@ class AppShell extends StatelessWidget {
         onChange: controller.selectTab,
         children: [
           FBottomNavigationBarItem(
-            icon: Icon(
-              controller.activeTab == 0
-                  ? FLucideIcons.layoutGrid
-                  : FLucideIcons.layoutGrid,
-            ),
-            label: const Text('工作台'),
+            icon: const Icon(FLucideIcons.arrowLeftRight),
+            label: const Text('移植'),
           ),
           FBottomNavigationBarItem(
-            icon: Icon(FLucideIcons.history),
-            label: const Text('当前任务'),
+            icon: const Icon(FLucideIcons.history),
+            label: const Text('任务'),
           ),
           FBottomNavigationBarItem(
-            icon: Icon(FLucideIcons.layers),
-            label: const Text('平台能力'),
+            icon: const Icon(FLucideIcons.settings2),
+            label: const Text('设置'),
           ),
         ],
       ),
@@ -131,7 +127,7 @@ Future<void> _showAboutSheet(
                       prefix: const Icon(FLucideIcons.folderOpen),
                       title: const Text('数据存储'),
                       subtitle: const Text(
-                        '任务与输出保存在应用专属目录，仅保留最近 5 个历史任务，可随时在“当前任务”中清理。',
+                        '任务与输出保存在应用专属目录，仅保留最近 5 个历史任务，可随时在“任务”页中清理。',
                         maxLines: 3,
                       ),
                     ),

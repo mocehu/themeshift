@@ -8,7 +8,7 @@
 
 - **轻量 Web**：Python + FastAPI / Uvicorn 后端，原生 HTML/CSS/JavaScript 前端；无 Node 构建链、数据库、Redis、Celery 或外部 CDN。
 - **Android 客户端**：Flutter 界面 + 纯 Dart 本地转换引擎；界面统一使用 Forui 的 neutral light touch 内置主题，不维护自定义样式；MTZ 解析、映射、图像归一化、HNT 打包、回读自检与分享导出都在设备上完成，只通过 HTTPS 获取移植匹配策略与更新清单，不上传主题文件。
-- **自动构建与更新检查**：GitHub Actions 在每次推送到 `main` 时自动构建 Android 安装包并上传构建产物；推送 `v*` 标签时自动发布 GitHub Release，并更新应用内更新检查使用的 `updates/android.json`。客户端“平台能力 → 应用更新”会读取该清单、比较版本，并打开浏览器下载新版本安装包。
+- **自动构建与更新检查**：GitHub Actions 在每次推送到 `main` 时自动构建 Android 安装包并上传构建产物；推送 `v*` 标签时自动发布 GitHub Release，并更新应用内更新检查使用的 `updates/android.json`。客户端“设置 → 应用更新”会读取该清单、比较版本，并打开浏览器下载新版本安装包。
 - **共用业务核心**：CLI 与 Web 调用同一 `MigrationService`，避免 Python 侧两套转换逻辑；Android 客户端另有与规范对齐的离线 Dart 移植（见[客户端文档](client/README.md)）。
 - **可扩展品牌**：版本化平台档案可同时注册读取器与写出器，显式声明模块能力和方向映射；兼容原 v1 档案。
 - **可扩展中间模型**：版本化 IR、模块资源槽与 `ModuleTransformer` 接口为后续壁纸等模块预留边界，不盲目直通未知资源。
@@ -22,13 +22,17 @@
 
 ### Android 客户端
 
-| ① 文件与方向 | ② 图标设置 | ③ 本地结果 |
+| ① 选择小米主题 | ② 确认方向，直接开始 | ③ 需要时再展开设置 |
 | --- | --- | --- |
-| ![选择源主题并确认方向](docs/screenshots/mobile-workbench.png) | ![调整图标边距与主题信息](docs/screenshots/mobile-settings.png) | ![本地转换统计与自检](docs/screenshots/mobile-task-result.png) |
+| ![移植首页](docs/screenshots/mobile-workbench.png) | ![选择主题后自动显示方向与开始按钮](docs/screenshots/mobile-workbench-selected.png) | ![图标边距与只分析选项](docs/screenshots/mobile-workbench-options.png) |
 
-![运行中的本地任务](docs/screenshots/mobile-task-running.png)
-![自检与分享导出](docs/screenshots/mobile-task-artifacts.png)
-![平台能力与策略同步](docs/screenshots/mobile-capabilities.png)
+| 转换进行中 | 结果、自检与分享 | 最近任务 |
+| --- | --- | --- |
+| ![本地转换进度](docs/screenshots/mobile-task-running.png) | ![本地转换结果与自检](docs/screenshots/mobile-task-result.png) | ![最近完成的任务](docs/screenshots/mobile-task-history.png) |
+
+| 设置：策略与应用更新 | 转换引擎与支持范围 |
+| --- | --- |
+| ![设置页](docs/screenshots/mobile-settings.png) | ![转换引擎、支持方向与限制](docs/screenshots/mobile-settings-engine.png) |
 
 <sub>Android 截图由 Flutter golden 测试在 390×844@2x 逻辑尺寸下生成，使用合成测试素材与固定演示时间。</sub>
 
@@ -46,21 +50,21 @@
 
 ## Android 客户端（本地转换 + 云端策略 + 更新检查）
 
-客户端源码位于 [client/](client/README.md)，使用 Flutter 3.44 / Dart 3.12。界面统一使用 Forui 的 `FTheme.neutral.light.touch` 内置主题，配色、字体、控件与反馈均来自该主题，不维护自定义配色或文字样式。界面包含“工作台 / 当前任务 / 平台能力”三个标签，支持：
+客户端源码位于 [client/](client/README.md)，使用 Flutter 3.44 / Dart 3.12。界面统一使用 Forui 的 `FTheme.neutral.light.touch` 内置主题，配色、字体、控件与反馈均来自该主题，不维护自定义配色或文字样式。界面包含“移植 / 任务 / 设置”三个标签，支持：
 
-- 选择 `.mtz`、校验扩展名/大小/ZIP 签名、确认 `Xiaomi / MIUI → HONOR .hnt` 方向；
-- 图标边距 0–72 px 滑块与实时内容区预览、主题元数据覆盖、只分析模式；
+- 在“移植”页选择 `.mtz` 并校验扩展名/大小/ZIP 签名，随后自动显示 `Xiaomi / MIUI → HONOR .hnt` 方向与“开始移植”按钮，无需逐步翻页；
+- 图标边距 0–72 px 滑块与实时内容区预览、主题元数据覆盖、只分析模式都收在可展开的“图标与输出”“主题信息”区域中，不影响默认的一步式流程；
 - 在后台 isolate 中执行本地转换，显示阶段、百分比、映射统计、自检与警告；
 - 半透明图标采用预乘 alpha 缩放避免暗边；文件选择缓存有大小上限与失败清理，输出先暂存并带失败回滚保护；
 - 通过系统分享面板导出主题包与映射报告，保留最近 5 个历史任务，支持清理与中断恢复提示；
-- 在“平台能力”中手动检查应用更新：读取 HTTPS 更新清单，发现新版本后通过系统浏览器打开 GitHub Release 下载页，下载与安装由用户完成，不静默下载或自动安装。
+- 在“设置”中手动检查应用更新：读取 HTTPS 更新清单，发现新版本后通过系统浏览器打开 GitHub Release 下载页，下载与安装由用户完成，不静默下载或自动安装。
 
-**文件不离开设备，策略可云端更新**：release APK 仅申请用于 HTTPS 请求的 `INTERNET` 权限，不需要启动 Python 服务。移植匹配规则独立于应用版本发布：客户端启动时及在“平台能力”中手动点击后拉取最新策略，校验通过后用于下一个任务，无需重新安装 APK。应用新版本通过 `updates/android.json` 通知，用户在“平台能力 → 应用更新”中手动检查并到浏览器下载安装包。只有主动点击 `mtztheme.com` 素材入口或“下载新版本”时才会调用系统浏览器。
+**文件不离开设备，策略可云端更新**：release APK 仅申请用于 HTTPS 请求的 `INTERNET` 权限，不需要启动 Python 服务。移植匹配规则独立于应用版本发布：客户端启动时及在“设置”中手动点击后拉取最新策略，校验通过后用于下一个任务，无需重新安装 APK。应用新版本通过 `updates/android.json` 通知，用户在“设置 → 应用更新”中手动检查并到浏览器下载安装包。只有主动点击 `mtztheme.com` 素材入口或“下载新版本”时才会调用系统浏览器。
 
-工作区提供可直接侧载安装的 APK（Android 7.0+，`com.themeshift.client` 1.4.0，使用项目固定调试证书签名）：
+工作区提供可直接侧载安装的 APK（Android 7.0+，`com.themeshift.client` 1.5.0，使用项目固定调试证书签名）：
 
 ```powershell
-adb install -r dist/ThemeShift-Android-1.4.0.apk
+adb install -r dist/ThemeShift-Android-1.5.0.apk
 ```
 
 ### 云端移植策略
@@ -72,7 +76,7 @@ adb install -r dist/ThemeShift-Android-1.4.0.apk
 ### 应用更新与 GitHub Actions 自动构建
 
 - [`.github/workflows/android-release.yml`](.github/workflows/android-release.yml) 在推送到 `main`、推送 `v*` 标签或手动触发时，在 `windows-latest` 上使用 Flutter 3.44.0 / Temurin JDK 21 执行静态检查并构建 release APK，APK 作为 Actions 构建产物上传。构建脚本仍为 [`scripts/build_android.ps1`](scripts/build_android.ps1)，适用于含中文的本地工作区路径。
-- 推送与 `client/pubspec.yaml` 版本一致的标签（例如版本 `1.4.0+5` 对应 `v1.4.0`）时，工作流会创建 GitHub Release、上传 APK，并在构建成功后把新的版本、下载地址、SHA-256、大小与发布时间提交到 [`updates/android.json`](updates/android.json)。客户端不需要更新即可继续读取这份清单，因此后续发布只需推送新标签，无需重新安装旧版应用来获得“检查更新”的能力。
+- 推送与 `client/pubspec.yaml` 版本一致的标签（例如版本 `1.5.0+6` 对应 `v1.5.0`）时，工作流会创建 GitHub Release、上传 APK，并在构建成功后把新的版本、下载地址、SHA-256、大小与发布时间提交到 [`updates/android.json`](updates/android.json)。客户端不需要更新即可继续读取这份清单，因此后续发布只需推送新标签，无需重新安装旧版应用来获得“检查更新”的能力。
 - 应用内更新清单固定从 `https://raw.githubusercontent.com/mocehu/themeshift/main/updates/android.json` 读取，失败时回退到 jsDelivr 镜像。客户端只接受 HTTPS，校验字段与版本号后提示是否有新版本；“下载新版本”只负责用系统浏览器打开 GitHub Release 下载页，不会在应用内下载、静默安装或绕过系统安装确认。清单字段与发布步骤见 [`updates/README.md`](updates/README.md)。
 - 本地与 CI 的 release 构建统一使用仓库内公开的 `client/android/app/debug.keystore`（调试证书，仅用于侧载构建与可重复升级），不使用或提交正式签名私钥。若要上架应用商店或改用正式签名，需要替换签名配置；由于签名证书会变化，旧版用户需先卸载或重新安装一次。
 
@@ -328,7 +332,7 @@ synchronized over HTTPS at launch (with a bundled fallback and local cache), so
 mapping updates do not require reinstalling the app. A GitHub Actions workflow
 builds the Android APK on every push to `main` and, for `v*` tags, publishes a
 GitHub Release and updates [`updates/android.json`](updates/android.json). The
-client's “平台能力 → 应用更新” action reads that HTTPS manifest, compares
+client's “设置 → 应用更新” action reads that HTTPS manifest, compares
 versions and opens the release download page in the system browser for a manual
 install. The release APK requests `INTERNET` only for HTTPS strategy, update
 manifest and external browser requests; theme files are never uploaded.

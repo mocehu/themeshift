@@ -30,64 +30,17 @@ class _TaskPageState extends State<TaskPage> {
   Widget build(BuildContext context) {
     final c = widget.controller;
     final job = c.job;
-    final status = _StatusPresentation.of(job);
+    final theme = context.theme;
     return PageScroll(
       controller: _scrollController,
       children: [
-        PageHeading(
-          eyebrow: 'CURRENT TASK',
-          title: '任务进度',
-          subtitle: '转换在本机后台运行，读取、进度与结果都集中在这里。',
-          trailing: FBadge(variant: status.variant, child: Text(status.label)),
-        ),
-        const SizedBox(height: 12),
-        FCard(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: job == null
-                ? _NoCurrentJob(controller: c)
-                : _JobView(controller: c, job: job),
-          ),
-        ),
-        const AppFooter(),
+        Text('任务', style: theme.typography.display.xl),
+        const SizedBox(height: 16),
+        if (job == null)
+          _NoCurrentJob(controller: c)
+        else
+          _JobView(controller: c, job: job),
       ],
-    );
-  }
-}
-
-class _StatusPresentation {
-  const _StatusPresentation(this.label, this.variant, this.icon);
-
-  final String label;
-  final FBadgeVariant variant;
-  final IconData icon;
-
-  static _StatusPresentation of(JobSnapshot? job) {
-    if (job == null) {
-      return const _StatusPresentation(
-        '尚未开始',
-        FBadgeVariant.outline,
-        FLucideIcons.clock,
-      );
-    }
-    if (job.isActive) {
-      return const _StatusPresentation(
-        '处理中',
-        FBadgeVariant.primary,
-        FLucideIcons.hourglass,
-      );
-    }
-    if (job.isSucceeded) {
-      return _StatusPresentation(
-        job.dryRun ? '分析完成' : '已完成',
-        FBadgeVariant.secondary,
-        job.dryRun ? FLucideIcons.search : FLucideIcons.circleCheck,
-      );
-    }
-    return const _StatusPresentation(
-      '未能完成',
-      FBadgeVariant.destructive,
-      FLucideIcons.circleAlert,
     );
   }
 }
@@ -99,40 +52,39 @@ class _NoCurrentJob extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = controller;
+    final history = c.history;
     final theme = context.theme;
-    final history = controller.history;
+
     if (history.isEmpty) {
-      return Column(
-        children: [
-          Icon(FLucideIcons.layers, size: 44, color: theme.colors.primary),
-          const SizedBox(height: 12),
-          Text('还没有进行中的任务', style: theme.typography.display.sm),
-          const SizedBox(height: 6),
-          Text(
-            '选择一个小米主题，几步即可在手机上生成 HONOR 图标包。进度与结果会显示在这里。',
-            textAlign: TextAlign.center,
-            style: theme.typography.body.sm,
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 6,
-            runSpacing: 6,
+      return FCard(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 28),
+          child: Column(
             children: [
-              FBadge(variant: FBadgeVariant.outline, child: Text('读取')),
-              FBadge(variant: FBadgeVariant.outline, child: Text('映射')),
-              FBadge(variant: FBadgeVariant.outline, child: Text('生成')),
-              FBadge(variant: FBadgeVariant.secondary, child: Text('自检')),
+              Icon(FLucideIcons.inbox, size: 32, color: theme.colors.primary),
+              const SizedBox(height: 12),
+              Text(
+                '还没有进行中的任务',
+                textAlign: TextAlign.center,
+                style: theme.typography.display.sm,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '选择一个小米主题，几步就能生成荣耀图标包。',
+                textAlign: TextAlign.center,
+                style: theme.typography.body.sm,
+              ),
+              const SizedBox(height: 16),
+              FButton(
+                key: const Key('go_workbench_button'),
+                onPress: () => c.selectTab(0),
+                prefix: const Icon(FLucideIcons.plus),
+                child: const Text('开始移植'),
+              ),
             ],
           ),
-          const SizedBox(height: 16),
-          FButton(
-            key: const Key('go_workbench_button'),
-            onPress: () => controller.selectTab(0),
-            prefix: const Icon(FLucideIcons.plus),
-            child: const Text('去创建移植任务'),
-          ),
-        ],
+        ),
       );
     }
 
@@ -152,17 +104,14 @@ class _NoCurrentJob extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 6),
-        Text(
-          '结果只保存在这台设备上。点开可查看统计、再次分享，或移除历史任务。',
-          style: theme.typography.body.xs,
-        ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 4),
+        Text('点开可查看统计、再次分享，或移除历史任务。', style: theme.typography.body.xs),
+        const SizedBox(height: 12),
         for (final job in history) ...[
           FCard(
             child: FItem(
               prefix: Icon(
-                job.dryRun ? FLucideIcons.search : FLucideIcons.circleCheck,
+                job.dryRun ? FLucideIcons.fileSearch : FLucideIcons.circleCheck,
               ),
               title: Text(
                 (job.result?.meta.title.isNotEmpty ?? false)
@@ -174,11 +123,13 @@ class _NoCurrentJob extends StatelessWidget {
               subtitle: Text(
                 '${job.statusLabel} · ${_formatDate(job.completedAt ?? job.createdAt)}\n'
                 '静态图标 ${job.result?.staticIcons ?? 0} · 动态资源 ${job.result?.dynamicAssets ?? 0}',
+                maxLines: 2,
               ),
               suffix: FButton.icon(
                 key: Key('delete_history_${job.id}'),
                 variant: FButtonVariant.ghost,
                 onPress: () => _confirmDeleteHistory(context, controller, job),
+                semanticsLabel: '移除历史任务',
                 child: const Icon(FLucideIcons.trash2),
               ),
               onPress: () => controller.openHistoryJob(job.id),
@@ -186,9 +137,10 @@ class _NoCurrentJob extends StatelessWidget {
           ),
           const SizedBox(height: 8),
         ],
-        const SizedBox(height: 8),
+        const SizedBox(height: 4),
         FButton(
           key: const Key('new_task_from_history'),
+          variant: FButtonVariant.outline,
           onPress: () => controller.selectTab(0),
           prefix: const Icon(FLucideIcons.plus),
           child: const Text('开始新移植'),
@@ -206,300 +158,287 @@ class _JobView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (job.isActive) {
+      return _ActiveJob(controller: controller, job: job);
+    }
+    if (!job.isSucceeded) {
+      return _FailedJob(controller: controller, job: job);
+    }
+    return _CompletedJob(controller: controller, job: job);
+  }
+}
+
+class _ActiveJob extends StatelessWidget {
+  const _ActiveJob({required this.controller, required this.job});
+
+  final ThemeShiftController controller;
+  final JobSnapshot job;
+
+  @override
+  Widget build(BuildContext context) {
     final c = controller;
     final theme = context.theme;
-    final status = _StatusPresentation.of(job);
-    final active = job.isActive;
     final progress = job.progress.clamp(0, 100);
-    final note = active
-        ? '转换阶段与进度由本机引擎返回，可离开此页，任务会继续在后台处理。'
-        : job.isFailed
-        ? '任务已结束。请根据错误调整输入后再提交。'
-        : job.dryRun
-        ? '分析已结束，没有生成主题包或映射报告。'
-        : '任务已完成。可分享或另存主题包与映射报告。';
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return FCard(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Icon(status.icon, color: theme.colors.primary),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(FLucideIcons.hourglass, color: theme.colors.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
                     job.filename.isEmpty ? '当前主题任务' : job.filename,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: theme.typography.display.sm,
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${c.platformName(job.source)} → ${c.platformName(job.target)}${job.dryRun ? ' · 只分析' : ''}',
-                    style: theme.typography.body.xs,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            FBadge(variant: status.variant, child: Text(status.label)),
-          ],
-        ),
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                job.stage.isEmpty ? job.statusLabel : job.stage,
-                style: theme.typography.display.xs,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text('$progress%'),
-          ],
-        ),
-        const SizedBox(height: 8),
-        if (active && progress == 0)
-          const FProgress()
-        else
-          FDeterminateProgress(value: progress / 100),
-        const SizedBox(height: 8),
-        Text(note, style: theme.typography.body.xs),
-        if (c.taskNotice != null) ...[
-          const SizedBox(height: 12),
-          InfoPanel(
-            message: c.taskNotice!,
-            action: FButton(
-              variant: FButtonVariant.ghost,
-              size: FButtonSizeVariant.sm,
-              onPress: c.clearTaskNotice,
-              child: const Text('关闭'),
-            ),
-          ),
-        ],
-        if (job.error != null) ...[
-          const SizedBox(height: 12),
-          InfoPanel(
-            destructive: true,
-            title: '转换未能完成',
-            message:
-                '${job.error!.message}${job.error!.code.isNotEmpty ? '（${job.error!.code}）' : ''}',
-          ),
-        ],
-        const SizedBox(height: 14),
-        FCard(
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('任务编号', style: theme.typography.body.xs),
-                          const SizedBox(height: 2),
-                          Text(job.id),
-                        ],
-                      ),
-                    ),
-                    FButton.icon(
-                      variant: FButtonVariant.ghost,
-                      onPress: () => _copyJobId(context, job.id),
-                      child: const Icon(FLucideIcons.copy),
-                    ),
-                  ],
                 ),
-                const SizedBox(height: 8),
-                const FDivider(),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _Fact(
-                        label: '创建时间',
-                        value: _formatDate(job.createdAt),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _Fact(
-                        label: job.completedAt != null ? '完成时间' : '处理方式',
-                        value: job.completedAt != null
-                            ? _formatDate(job.completedAt)
-                            : (job.dryRun ? '只分析' : '本机离线'),
-                      ),
-                    ),
-                  ],
+                const SizedBox(width: 8),
+                FBadge(
+                  variant: FBadgeVariant.primary,
+                  child: const Text('处理中'),
                 ),
               ],
             ),
-          ),
-        ),
-        if (job.result != null) ...[
-          const SizedBox(height: 4),
-          _ResultView(controller: c, job: job, result: job.result!),
-        ],
-        if (!active) ...[
-          const SizedBox(height: 16),
-          const FDivider(),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              FButton(
-                key: const Key('delete_job_button'),
-                variant: FButtonVariant.destructive,
-                size: FButtonSizeVariant.sm,
-                onPress: c.deleting
-                    ? null
-                    : () => _confirmDeleteJob(context, c),
-                prefix: c.deleting
-                    ? const FCircularProgress(
-                        size: FCircularProgressSizeVariant.sm,
-                      )
-                    : const Icon(FLucideIcons.trash2, size: 16),
-                child: Text(c.deleting ? '正在清理…' : '清理任务文件'),
-              ),
-              FButton(
-                key: const Key('new_task_button'),
-                size: FButtonSizeVariant.sm,
-                onPress: c.deleting ? null : c.newTask,
-                prefix: const Icon(FLucideIcons.plus, size: 16),
-                child: const Text('新建任务'),
+            const SizedBox(height: 4),
+            Text(
+              '${c.platformName(job.source)} → ${c.platformName(job.target)}${job.dryRun ? ' · 只分析' : ''}',
+              style: theme.typography.body.xs,
+            ),
+            if (c.taskNotice != null) ...[
+              const SizedBox(height: 12),
+              InfoPanel(
+                message: c.taskNotice!,
+                action: FButton(
+                  variant: FButtonVariant.ghost,
+                  size: FButtonSizeVariant.sm,
+                  onPress: c.clearTaskNotice,
+                  child: const Text('关闭'),
+                ),
               ),
             ],
-          ),
-        ],
-      ],
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    job.stage.isEmpty ? job.statusLabel : job.stage,
+                    style: theme.typography.display.xs,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text('$progress%'),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (progress == 0)
+              const FProgress()
+            else
+              FDeterminateProgress(value: progress / 100),
+            const SizedBox(height: 8),
+            Text('任务在后台处理，可以离开此页。', style: theme.typography.body.xs),
+          ],
+        ),
+      ),
     );
   }
 }
 
-class _Fact extends StatelessWidget {
-  const _Fact({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = context.theme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: theme.typography.body.xs),
-        const SizedBox(height: 2),
-        Text(value),
-      ],
-    );
-  }
-}
-
-class _ResultView extends StatelessWidget {
-  const _ResultView({
-    required this.controller,
-    required this.job,
-    required this.result,
-  });
+class _FailedJob extends StatelessWidget {
+  const _FailedJob({required this.controller, required this.job});
 
   final ThemeShiftController controller;
   final JobSnapshot job;
-  final ConversionResult result;
 
   @override
   Widget build(BuildContext context) {
+    final c = controller;
     final theme = context.theme;
-    final meta = result.meta;
-    final validation = result.validation;
-    final warnings = result.warnings;
-    final summary = StringBuffer(
-      '静态图标 ${_formatCount(result.staticIcons)} · 动态资源 ${_formatCount(result.dynamicAssets)}',
-    );
-    if (result.iconMargin != null) {
-      summary.write(' · 图标边距 ${result.iconMargin} px');
-    }
-    final artifacts = [
-      for (final kind in const ['theme', 'report'])
-        if (result.artifactFor(kind) != null) result.artifactFor(kind)!,
-    ];
+    final error = job.error;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 12),
-        const FDivider(),
-        const SizedBox(height: 14),
-        Row(
-          children: [
-            Icon(
-              job.dryRun ? FLucideIcons.fileSearch : FLucideIcons.circleCheck,
-              color: theme.colors.primary,
-            ),
-            const SizedBox(width: 8),
-            Text(
-              job.dryRun ? '分析结果' : '移植结果',
-              style: theme.typography.display.sm,
-            ),
-          ],
-        ),
-        if (meta.title.isNotEmpty) ...[
-          const SizedBox(height: 6),
-          Text(meta.title, style: theme.typography.display.md),
-        ],
-        const SizedBox(height: 12),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final columns = constraints.maxWidth >= 560 ? 4 : 2;
-            final width = (constraints.maxWidth - 8 * (columns - 1)) / columns;
-            return Wrap(
-              spacing: 8,
-              runSpacing: 8,
+        FCard(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _StatTile(
-                  width: width,
-                  label: '系统映射',
-                  value: _formatCount(result.stats.mapped),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(FLucideIcons.circleAlert, color: theme.colors.primary),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        job.filename.isEmpty ? '当前主题任务' : job.filename,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.typography.display.sm,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    FBadge(
+                      variant: FBadgeVariant.destructive,
+                      child: const Text('未能完成'),
+                    ),
+                  ],
                 ),
-                _StatTile(
-                  width: width,
-                  label: '直接保留',
-                  value: _formatCount(result.stats.passthrough),
+                const SizedBox(height: 4),
+                Text(
+                  '${c.platformName(job.source)} → ${c.platformName(job.target)}${job.dryRun ? ' · 只分析' : ''}',
+                  style: theme.typography.body.xs,
                 ),
-                _StatTile(
-                  width: width,
-                  label: '已跳过',
-                  value: _formatCount(result.stats.skipped),
-                ),
-                _StatTile(
-                  width: width,
-                  label: '动态映射',
-                  value: _formatCount(result.stats.dynamic),
+                if (error != null) ...[
+                  const SizedBox(height: 12),
+                  InfoPanel(
+                    destructive: true,
+                    title: '转换未能完成',
+                    message:
+                        '${error.message}${error.code.isNotEmpty ? '（${error.code}）' : ''}',
+                  ),
+                ],
+                if (c.taskNotice != null) ...[
+                  const SizedBox(height: 12),
+                  InfoPanel(
+                    message: c.taskNotice!,
+                    action: FButton(
+                      variant: FButtonVariant.ghost,
+                      size: FButtonSizeVariant.sm,
+                      onPress: c.clearTaskNotice,
+                      child: const Text('关闭'),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        FCard(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: FAccordion(
+              children: [
+                FAccordionItem(
+                  title: const Text('任务详情'),
+                  child: _JobDetails(controller: c, job: job),
                 ),
               ],
-            );
-          },
-        ),
-        const SizedBox(height: 8),
-        Text(summary.toString(), style: theme.typography.body.xs),
-        if (meta.nonEmptyFields.isNotEmpty) ...[
-          const SizedBox(height: 10),
-          FAccordion(
-            children: [
-              FAccordionItem(
-                title: Text('主题信息', style: theme.typography.display.xs),
-                child: _MetadataResult(meta: meta),
-              ),
-            ],
+            ),
           ),
-        ],
+        ),
+        const SizedBox(height: 16),
+        _TaskActions(controller: c, newTaskPrimary: true),
+      ],
+    );
+  }
+}
+
+class _CompletedJob extends StatelessWidget {
+  const _CompletedJob({required this.controller, required this.job});
+
+  final ThemeShiftController controller;
+  final JobSnapshot job;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = controller;
+    final theme = context.theme;
+    final result = job.result;
+    final meta = result?.meta;
+    final validation = result?.validation;
+    final warnings = result?.warnings ?? const <String>[];
+    final artifacts = [
+      if (result != null)
+        for (final kind in const ['theme', 'report'])
+          if (result.artifactFor(kind) != null) result.artifactFor(kind)!,
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FCard(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      job.dryRun
+                          ? FLucideIcons.fileSearch
+                          : FLucideIcons.circleCheck,
+                      color: theme.colors.primary,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        job.dryRun ? '分析结果' : '移植结果',
+                        style: theme.typography.display.sm,
+                      ),
+                    ),
+                    FBadge(
+                      variant: FBadgeVariant.secondary,
+                      child: Text(job.dryRun ? '分析完成' : '已完成'),
+                    ),
+                  ],
+                ),
+                if (meta != null && meta.title.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    meta.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.typography.display.md,
+                  ),
+                ],
+                const SizedBox(height: 4),
+                Text(
+                  '${job.filename} · ${c.platformName(job.source)} → ${c.platformName(job.target)}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.typography.body.xs,
+                ),
+                if (job.dryRun) ...[
+                  const SizedBox(height: 12),
+                  const InfoPanel(
+                    icon: FLucideIcons.search,
+                    message: '本次为只分析模式：未生成主题包或映射报告，也不执行输出包自校验。取消“只分析”后可新建移植任务。',
+                  ),
+                ] else if (result != null) ...[
+                  const SizedBox(height: 12),
+                  if (artifacts.isEmpty)
+                    const InfoPanel(
+                      message: '本机引擎没有返回可用的输出文件，请保留任务编号并重新转换。',
+                      icon: FLucideIcons.circleAlert,
+                    )
+                  else
+                    for (final artifact in artifacts) ...[
+                      _ArtifactTile(
+                        controller: c,
+                        artifact: artifact,
+                        onShare: () =>
+                            _shareArtifact(context, c, artifact.kind),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                  if (artifacts.isNotEmpty)
+                    Text(
+                      '点“分享 / 另存”可通过系统面板保存到文件管理器、网盘，或发送给主题管理器。',
+                      style: theme.typography.body.xs,
+                    ),
+                ],
+              ],
+            ),
+          ),
+        ),
         if (validation != null) ...[
           const SizedBox(height: 12),
           InfoPanel(
@@ -530,67 +469,228 @@ class _ResultView extends StatelessWidget {
             ),
           ),
         ],
-        if (job.dryRun) ...[
+        if (result != null) ...[
           const SizedBox(height: 12),
-          const InfoPanel(
-            icon: FLucideIcons.search,
-            message: '本次为只分析模式：未生成主题包或映射报告，也不执行输出包自校验。取消“只分析”后可新建移植任务。',
-          ),
-        ] else if (job.isSucceeded) ...[
-          const SizedBox(height: 14),
-          if (artifacts.isEmpty)
-            const InfoPanel(
-              message: '本机引擎没有返回可用的输出文件，请保留任务编号并重新转换。',
-              icon: FLucideIcons.circleAlert,
-            )
-          else
-            for (final artifact in artifacts) ...[
-              _ArtifactTile(
-                controller: controller,
-                artifact: artifact,
-                onShare: () =>
-                    _shareArtifact(context, controller, artifact.kind),
+          FCard(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: FAccordion(
+                children: [
+                  FAccordionItem(
+                    title: const Text('转换统计'),
+                    child: _ResultStats(result: result),
+                  ),
+                  if (meta != null && meta.nonEmptyFields.isNotEmpty)
+                    FAccordionItem(
+                      title: const Text('主题信息'),
+                      child: _MetadataResult(meta: meta),
+                    ),
+                  FAccordionItem(
+                    title: const Text('任务详情'),
+                    child: _JobDetails(controller: c, job: job),
+                  ),
+                ],
               ),
-              const SizedBox(height: 8),
-            ],
-          Text(
-            '输出先保存在应用专属目录。点“分享 / 另存”可通过系统面板保存到文件管理器、网盘，或发送给主题管理器。',
-            style: theme.typography.body.xs,
+            ),
           ),
         ],
+        const SizedBox(height: 16),
+        _TaskActions(controller: c, newTaskPrimary: false),
       ],
     );
   }
 }
 
-class _StatTile extends StatelessWidget {
-  const _StatTile({
-    required this.width,
-    required this.label,
-    required this.value,
-  });
+class _TaskActions extends StatelessWidget {
+  const _TaskActions({required this.controller, required this.newTaskPrimary});
 
-  final double width;
+  final ThemeShiftController controller;
+  final bool newTaskPrimary;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = controller;
+    return Row(
+      children: [
+        Expanded(
+          child: FButton(
+            key: const Key('new_task_button'),
+            variant: newTaskPrimary
+                ? FButtonVariant.primary
+                : FButtonVariant.outline,
+            size: FButtonSizeVariant.sm,
+            onPress: c.deleting ? null : c.newTask,
+            prefix: const Icon(FLucideIcons.plus, size: 16),
+            child: const Text('新建移植'),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: FButton(
+            key: const Key('delete_job_button'),
+            variant: FButtonVariant.destructive,
+            size: FButtonSizeVariant.sm,
+            onPress: c.deleting ? null : () => _confirmDeleteJob(context, c),
+            prefix: c.deleting
+                ? const FCircularProgress(size: FCircularProgressSizeVariant.sm)
+                : const Icon(FLucideIcons.trash2, size: 16),
+            child: Text(c.deleting ? '正在清理…' : '清理任务文件'),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ResultStats extends StatelessWidget {
+  const _ResultStats({required this.result});
+
+  final ConversionResult result;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.theme;
+    final summary = StringBuffer(
+      '静态图标 ${_formatCount(result.staticIcons)} · 动态资源 ${_formatCount(result.dynamicAssets)}',
+    );
+    if (result.iconMargin != null) {
+      summary.write(' · 图标边距 ${result.iconMargin} px');
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: _Stat(
+                label: '系统映射',
+                value: _formatCount(result.stats.mapped),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _Stat(
+                label: '直接保留',
+                value: _formatCount(result.stats.passthrough),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: _Stat(
+                label: '已跳过',
+                value: _formatCount(result.stats.skipped),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _Stat(
+                label: '动态映射',
+                value: _formatCount(result.stats.dynamic),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Text(summary.toString(), style: theme.typography.body.xs),
+      ],
+    );
+  }
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat({required this.label, required this.value});
+
   final String label;
   final String value;
 
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
-    return SizedBox(
-      width: width,
-      child: FCard(
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label, style: theme.typography.body.xs),
-              const SizedBox(height: 4),
-              Text(value, style: theme.typography.display.md),
-            ],
-          ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: theme.typography.body.xs),
+        const SizedBox(height: 2),
+        Text(value, style: theme.typography.display.md),
+      ],
+    );
+  }
+}
+
+class _JobDetails extends StatelessWidget {
+  const _JobDetails({required this.controller, required this.job});
+
+  final ThemeShiftController controller;
+  final JobSnapshot job;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.theme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('任务编号', style: theme.typography.body.xs),
+                  const SizedBox(height: 2),
+                  Text(job.id),
+                ],
+              ),
+            ),
+            FButton.icon(
+              variant: FButtonVariant.ghost,
+              onPress: () => _copyJobId(context, job.id),
+              semanticsLabel: '复制任务编号',
+              child: const Icon(FLucideIcons.copy),
+            ),
+          ],
         ),
+        const SizedBox(height: 8),
+        const FDivider(),
+        const SizedBox(height: 8),
+        _DetailRow(label: '创建时间', value: _formatDate(job.createdAt)),
+        if (job.completedAt != null)
+          _DetailRow(label: '完成时间', value: _formatDate(job.completedAt))
+        else
+          _DetailRow(label: '处理方式', value: job.dryRun ? '只分析' : '本机离线'),
+        _DetailRow(
+          label: '源文件',
+          value: job.filename.isEmpty ? '—' : job.filename,
+        ),
+      ],
+    );
+  }
+}
+
+class _DetailRow extends StatelessWidget {
+  const _DetailRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.theme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 72,
+            child: Text(label, style: theme.typography.body.xs),
+          ),
+          const SizedBox(width: 8),
+          Expanded(child: Text(value)),
+        ],
       ),
     );
   }

@@ -3,7 +3,7 @@
 `android.json` 由 GitHub Actions 的 [Android Release](../.github/workflows/android-release.yml)
 工作流在推送 `v*` 标签后自动生成并提交，不要手动编辑。
 
-应用内“平台能力 → 应用更新”会通过 HTTPS 读取以下地址（前者为主源，后者为镜像）：
+应用内“设置 → 应用更新”会通过 HTTPS 读取以下地址（前者为主源，后者为镜像）：
 
 - <https://raw.githubusercontent.com/mocehu/themeshift/main/updates/android.json>
 - <https://cdn.jsdelivr.net/gh/mocehu/themeshift@main/updates/android.json>
@@ -24,6 +24,6 @@
 
 发布流程：
 
-1. 更新 `client/pubspec.yaml` 的版本号（例如 `1.4.0+5`）并提交到 `main`。
-2. 推送匹配的标签：`git tag v1.4.0 && git push origin v1.4.0`。
+1. 更新 `client/pubspec.yaml` 的版本号（例如 `1.5.0+6`）并提交到 `main`。
+2. 推送匹配的标签：`git tag v1.5.0 && git push origin v1.5.0`。
 3. 工作流构建 APK、上传构建产物、创建 GitHub Release，并把清单提交回 `main`。

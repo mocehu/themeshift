@@ -108,15 +108,11 @@ void main() {
   ) async {
     await tester.runAsync(() => controller.pickFile());
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(const Key('next_step_button')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('next_step_button')));
-    await tester.pumpAndSettle();
     await tester.runAsync(() => controller.submitJob());
     await tester.pumpAndSettle();
   }
 
-  testWidgets('workbench flow renders each step and the local result', (
+  testWidgets('workbench starts from a single page and shows the local result', (
     tester,
   ) async {
     await setPhoneSize(tester);
@@ -125,23 +121,52 @@ void main() {
     await tester.pumpWidget(ThemeShiftApp(controller: controller));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('图标移植工作台'), findsOneWidget);
-    expect(find.text('选择你的小米主题'), findsOneWidget);
-    expect(find.byKey(const Key('next_step_button')), findsOneWidget);
+    expect(find.text('图标移植'), findsOneWidget);
+    expect(find.text('选择小米主题文件'), findsOneWidget);
+    expect(find.byKey(const Key('pick_file_button')), findsOneWidget);
+    // Advanced options and the primary action only appear after a file is ready.
+    expect(find.byKey(const Key('submit_job_button')), findsNothing);
+    expect(find.text('图标与输出'), findsNothing);
+    expect(find.byKey(const Key('next_step_button')), findsNothing);
 
-    await tester.runAsync(() => controller.pickFile());
+    await tester.tap(find.byKey(const Key('pick_file_button')));
+    await _pumpUntil(
+      tester,
+      () =>
+          !controller.checkingFile &&
+          controller.selectedFile != null &&
+          find.byKey(const Key('selected_file_card')).evaluate().isNotEmpty,
+    );
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('selected_file_card')), findsOneWidget);
     expect(find.text('demo.mtz'), findsOneWidget);
     expect(find.textContaining('· 已就绪'), findsOneWidget);
+    expect(find.textContaining('→ HONOR'), findsOneWidget);
+    expect(find.byKey(const Key('source_select')), findsNothing);
+    expect(find.byKey(const Key('target_select')), findsNothing);
+    // Collapsed accordion children stay mounted but are not tappable.
+    expect(
+      find.byKey(const Key('icon_margin_slider')).hitTestable(),
+      findsNothing,
+    );
 
-    await tester.ensureVisible(find.byKey(const Key('next_step_button')));
+    await tester.ensureVisible(find.text('图标与输出'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('next_step_button')));
+    await tester.tap(find.text('图标与输出'));
     await tester.pumpAndSettle();
-    expect(find.text('图标边距'), findsOneWidget);
     expect(find.byKey(const Key('icon_margin_slider')), findsOneWidget);
+    expect(
+      find.byKey(const Key('icon_margin_slider')).hitTestable(),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('dry_run_switch')), findsOneWidget);
     expect(find.byKey(const Key('submit_job_button')), findsOneWidget);
+    controller.setIconMargin(6);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const Key('icon_margin_slider')).hitTestable(),
+      findsOneWidget,
+    );
 
     await tester.ensureVisible(find.text('主题信息'));
     await tester.pumpAndSettle();
@@ -155,7 +180,14 @@ void main() {
 
     await tester.ensureVisible(find.byKey(const Key('submit_job_button')));
     await tester.pumpAndSettle();
-    await tester.runAsync(() => controller.submitJob());
+    await tester.tap(find.byKey(const Key('submit_job_button')));
+    await _pumpUntil(
+      tester,
+      () =>
+          controller.job?.status == 'succeeded' &&
+          controller.selectedFile == null &&
+          find.text('移植结果').evaluate().isNotEmpty,
+    );
     await tester.pumpAndSettle();
 
     expect(controller.job?.status, 'succeeded');
@@ -181,7 +213,7 @@ void main() {
     expect(controller.job, isNull);
     expect(controller.history, hasLength(1));
     expect(controller.activeTab, 0);
-    expect(find.text('选择你的小米主题'), findsOneWidget);
+    expect(find.text('选择小米主题文件'), findsOneWidget);
   });
 
   testWidgets('all pages fit a small phone without layout overflow', (
@@ -193,16 +225,21 @@ void main() {
     await tester.pumpWidget(ThemeShiftApp(controller: controller));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    expect(find.text('选择小米主题文件'), findsOneWidget);
 
     await tester.runAsync(() => controller.pickFile());
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    await tester.ensureVisible(find.byKey(const Key('next_step_button')));
+    await tester.ensureVisible(find.text('图标与输出'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('next_step_button')));
+    await tester.tap(find.text('图标与输出'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('dry_run_switch')));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
 
+    await tester.ensureVisible(find.text('主题信息'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('主题信息'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const Key('metadata_brief_en')));
@@ -211,7 +248,14 @@ void main() {
 
     controller.selectTab(2);
     await tester.pumpAndSettle();
-    expect(find.text('平台能力'), findsWidgets);
+    expect(find.text('设置'), findsWidgets);
+    expect(tester.takeException(), isNull);
+    await tester.ensureVisible(find.text('转换引擎与支持范围'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('转换引擎与支持范围'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('已注册平台'));
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
 
     controller.selectTab(1);
@@ -263,10 +307,6 @@ void main() {
     await tester.pumpWidget(ThemeShiftApp(controller: controller));
     await tester.pumpAndSettle();
     await tester.runAsync(() => controller.pickFile());
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(const Key('next_step_button')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('next_step_button')));
     await tester.pumpAndSettle();
 
     await tester.runAsync(() async {
@@ -357,11 +397,11 @@ void main() {
     await _pumpUntil(
       tester,
       () =>
-          controller.job == null && find.text('选择你的小米主题').evaluate().isNotEmpty,
+          controller.job == null && find.text('选择小米主题文件').evaluate().isNotEmpty,
     );
     expect(controller.job, isNull);
     expect(controller.activeTab, 0);
-    expect(find.text('选择你的小米主题'), findsOneWidget);
+    expect(find.text('选择小米主题文件'), findsOneWidget);
     // Drain the success toast so no timer is left pending at test teardown.
     await tester.pump(const Duration(seconds: 6));
     await tester.pumpAndSettle();
@@ -445,9 +485,7 @@ void main() {
     expect(controller.job, isNotNull);
   });
 
-  testWidgets('capabilities page syncs the latest cloud strategy', (
-    tester,
-  ) async {
+  testWidgets('settings page syncs the latest cloud strategy', (tester) async {
     await setPhoneSize(tester);
     const manifestUrl = 'https://strategy.test/manifest.json';
     final nextJson = strategyJsonWithVersion('2026.12.29.1');
@@ -491,58 +529,60 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets(
-    'capabilities page checks app updates and opens the download page',
-    (tester) async {
-      await setPhoneSize(tester);
-      const manifestUrl = 'https://updates.test/android.json';
-      final fetcher = FakeStrategyFetcher()..hold = Completer<void>();
-      fetcher.putText(manifestUrl, updateManifestJson(version: '1.5.0'));
-      final harness = await createHarness(
-        tester,
-        updateChecker: UpdateChecker(
-          fetcher: fetcher,
-          manifestUrls: [manifestUrl],
-          appVersion: ServiceCatalog.builtIn.version,
-        ),
-      );
-      final controller = harness.controller;
-      await tester.pumpWidget(ThemeShiftApp(controller: controller));
-      await tester.pumpAndSettle();
-      controller.selectTab(2);
-      await tester.pumpAndSettle();
+  testWidgets('settings page checks app updates and opens the download page', (
+    tester,
+  ) async {
+    await setPhoneSize(tester);
+    const manifestUrl = 'https://updates.test/android.json';
+    final fetcher = FakeStrategyFetcher()..hold = Completer<void>();
+    fetcher.putText(
+      manifestUrl,
+      updateManifestJson(version: '1.6.0', versionCode: 7),
+    );
+    final harness = await createHarness(
+      tester,
+      updateChecker: UpdateChecker(
+        fetcher: fetcher,
+        manifestUrls: [manifestUrl],
+        appVersion: ServiceCatalog.builtIn.version,
+      ),
+    );
+    final controller = harness.controller;
+    await tester.pumpWidget(ThemeShiftApp(controller: controller));
+    await tester.pumpAndSettle();
+    controller.selectTab(2);
+    await tester.pumpAndSettle();
 
-      await tester.ensureVisible(
-        find.byKey(const Key('app_update_check_button')),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('当前版本 v1.4.0'), findsOneWidget);
-      expect(find.byKey(const Key('app_update_download_button')), findsNothing);
+    await tester.ensureVisible(
+      find.byKey(const Key('app_update_check_button')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('当前版本 v1.5.0'), findsOneWidget);
+    expect(find.byKey(const Key('app_update_download_button')), findsNothing);
 
-      await tester.tap(find.byKey(const Key('app_update_check_button')));
-      await tester.pump();
-      expect(find.text('正在检查更新…'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('app_update_check_button')));
+    await tester.pump();
+    expect(find.text('正在检查更新…'), findsOneWidget);
 
-      fetcher.hold!.complete();
-      await _pumpUntil(tester, () => controller.updateMessage != null);
-      await tester.pumpAndSettle();
-      expect(find.textContaining('发现新版本 1.5.0'), findsOneWidget);
-      expect(find.text('可更新'), findsOneWidget);
-      await tester.ensureVisible(
-        find.byKey(const Key('app_update_download_button')),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('下载新版本 1.5.0'), findsOneWidget);
+    fetcher.hold!.complete();
+    await _pumpUntil(tester, () => controller.updateMessage != null);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('发现新版本 1.6.0'), findsOneWidget);
+    expect(find.text('可更新'), findsOneWidget);
+    await tester.ensureVisible(
+      find.byKey(const Key('app_update_download_button')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('下载新版本 1.6.0'), findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('app_update_download_button')));
-      await tester.pumpAndSettle();
-      expect(harness.gateway.openedUrls, [
-        'https://github.com/mocehu/themeshift/releases/download/'
-            'v1.5.0/ThemeShift-Android-1.5.0.apk',
-      ]);
-      expect(tester.takeException(), isNull);
-    },
-  );
+    await tester.tap(find.byKey(const Key('app_update_download_button')));
+    await tester.pumpAndSettle();
+    expect(harness.gateway.openedUrls, [
+      'https://github.com/mocehu/themeshift/releases/download/'
+          'v1.6.0/ThemeShift-Android-1.6.0.apk',
+    ]);
+    expect(tester.takeException(), isNull);
+  });
 }
 
 /// Pumps frames while also giving real file I/O a chance to complete.

@@ -147,7 +147,10 @@ void main() {
       dataDir: Directory(p.join(temp.path, 'data')),
     );
     final fetcher = FakeStrategyFetcher()
-      ..putText(_manifestUrl, updateManifestJson(version: '1.5.0'));
+      ..putText(
+        _manifestUrl,
+        updateManifestJson(version: '1.6.0', versionCode: 7),
+      );
     final controller = ThemeShiftController(
       runner: DirectConversionRunner(loadMapping()),
       gateway: gateway,
@@ -166,14 +169,14 @@ void main() {
     await controller.checkForUpdate();
     expect(controller.checkingUpdate, isFalse);
     expect(controller.updateMessageIsError, isFalse);
-    expect(controller.updateMessage, contains('发现新版本 1.5.0'));
-    expect(controller.availableUpdate?.version, '1.5.0');
+    expect(controller.updateMessage, contains('发现新版本 1.6.0'));
+    expect(controller.availableUpdate?.version, '1.6.0');
     expect(controller.updateCheckedAt, isNotNull);
 
     expect(await controller.openUpdateDownload(), isTrue);
     expect(gateway.openedUrls, [
       'https://github.com/mocehu/themeshift/releases/download/'
-          'v1.5.0/ThemeShift-Android-1.5.0.apk',
+          'v1.6.0/ThemeShift-Android-1.6.0.apk',
     ]);
   });
 
@@ -209,7 +212,10 @@ void main() {
       expect(await controller.openUpdateDownload(), isFalse);
       expect(gateway.openedUrls, isEmpty);
 
-      fetcher.putText(_manifestUrl, updateManifestJson(version: '1.5.0'));
+      fetcher.putText(
+        _manifestUrl,
+        updateManifestJson(version: '1.6.0', versionCode: 7),
+      );
       await controller.checkForUpdate();
       expect(controller.availableUpdate, isNotNull);
       gateway.openUrlResult = false;

@@ -5,23 +5,35 @@
 当前内置方向与 Python 核心保持一致：`Xiaomi / MIUI .mtz → HONOR .hnt`，仅迁移图标与已登记的动态图标资源。
 
 <p align="center">
-  <img src="../docs/screenshots/mobile-workbench.png" width="260" alt="选择主题与方向">
-  <img src="../docs/screenshots/mobile-settings.png" width="260" alt="图标设置">
-  <img src="../docs/screenshots/mobile-task-result.png" width="260" alt="本地转换结果">
+  <img src="../docs/screenshots/mobile-workbench.png" width="260" alt="移植首页">
+  <img src="../docs/screenshots/mobile-workbench-selected.png" width="260" alt="选择主题后直接开始">
+  <img src="../docs/screenshots/mobile-workbench-options.png" width="260" alt="按需展开图标与输出设置">
 </p>
 
 <p align="center">
-  <img src="../docs/screenshots/mobile-task-artifacts.png" width="260" alt="自检、分享与另存">
+  <img src="../docs/screenshots/mobile-workbench-metadata.png" width="260" alt="主题信息">
   <img src="../docs/screenshots/mobile-task-running.png" width="260" alt="本地转换进度">
-  <img src="../docs/screenshots/mobile-capabilities.png" width="260" alt="平台能力">
+  <img src="../docs/screenshots/mobile-task-result.png" width="260" alt="本地转换结果与自检">
+</p>
+
+<p align="center">
+  <img src="../docs/screenshots/mobile-task-artifacts.png" width="260" alt="自检、分享与更多信息">
+  <img src="../docs/screenshots/mobile-task-history.png" width="260" alt="最近完成的任务">
+  <img src="../docs/screenshots/mobile-settings.png" width="260" alt="设置：策略与应用更新">
+</p>
+
+<p align="center">
+  <img src="../docs/screenshots/mobile-settings-engine.png" width="260" alt="转换引擎与支持范围">
+  <img src="../docs/screenshots/mobile-about-sheet.png" width="260" alt="关于与本地处理说明">
+  <img src="../docs/screenshots/mobile-confirm-dialog.png" width="260" alt="清理任务确认">
 </p>
 
 ## 功能
 
-- **三步工作台**：选择 `.mtz` 与转换方向 → 调整图标边距、主题信息、只分析模式 → 本地转换与结果。
+- **单页移植**：在“移植”页选择 `.mtz` 后，方向与默认参数自动就绪，点“开始移植”即可；“图标与输出”“主题信息”两个可折叠区域按需展开，不再需要逐步翻页。转换完成后自动进入结果，历史任务集中到“任务”页。
 - **真正的本地业务**：Dart 移植了现有转换核心，包括 MTZ 读取、包名映射、图标归一化、动态资源映射、荣耀描述文件、四张预览图、`.hnt` 打包和输出回读自检。
-- **云端策略同步**：移植匹配规则独立于应用版本发布。启动时及在“平台能力”中点击“检查策略更新”后，从云端拉取带 SHA-256 校验的策略；校验通过后保存到本地缓存并用于下一个任务，无需重新安装应用。无网络时使用缓存或应用内置策略。
-- **应用更新检查**：在“平台能力 → 应用更新”中手动检查。客户端读取 GitHub 上的更新清单（主源失败时回退 jsDelivr 镜像），校验字段并与当前应用版本比较；发现新版本后由系统浏览器打开 GitHub Release 下载页，下载和安装均由用户手动完成，不自动下载或静默安装。
+- **云端策略同步**：移植匹配规则独立于应用版本发布。启动时及在“设置”中点击“检查策略更新”后，从云端拉取带 SHA-256 校验的策略；校验通过后保存到本地缓存并用于下一个任务，无需重新安装应用。无网络时使用缓存或应用内置策略。
+- **应用更新检查**：在“设置 → 应用更新”中手动检查。客户端读取 GitHub 上的更新清单（主源失败时回退 jsDelivr 镜像），校验字段并与当前应用版本比较；发现新版本后由系统浏览器打开 GitHub Release 下载页，下载和安装均由用户手动完成，不自动下载或静默安装。
 - **可验证**：输出后自动校验画布尺寸、安全区越界、预览图尺寸、描述文件 LF/无 BOM、`extraContentFlag` 与 ZIP 的 DOS 属性。
 - **本机任务记录**：只保留最近 5 个成功历史任务；中断的转换会被标记为失败并说明原因。
 - **分享 / 另存**：输出先保存在应用专属目录，通过系统分享面板保存到文件管理器、网盘或发送给主题管理器。
@@ -31,38 +43,35 @@
 
 客户端统一使用 [Forui](https://pub.dev/packages/forui) 0.25.0 的 `FTheme.neutral.light.touch` 主题：配色、字体、圆角、控件和反馈都来自这一套内置主题，项目内不再维护自定义色板、`TextStyle` 或 Material 组件样式。`MaterialApp` 只负责本地化、启动与承载 `FTheme`，不设置自定义 `ThemeData`。
 
-页面直接组合 Forui 的 `FScaffold`、`FHeader`、`FBottomNavigationBar`、`FButton`、`FCard`、`FAlert`、`FTextField`、`FSlider`、`FSelect`、`FAccordion`、`FSheet`、`FDialog` 等组件；`lib/ui/widgets/forui_common.dart` 仅保留与业务文案绑定的布局组合（页头、信息提示、页脚等），不定义颜色或文字样式。
+页面直接组合 Forui 的 `FScaffold`、`FHeader`、`FBottomNavigationBar`、`FButton`、`FCard`、`FAlert`、`FTextField`、`FSlider`、`FSelect`、`FAccordion`、`FSheet`、`FDialog` 等组件；`lib/ui/widgets/forui_common.dart` 仅保留与业务文案绑定的布局组合（页面滚动容器、品牌标题、信息提示），不定义颜色或文字样式。
 
 ## 安装
 
 - 系统要求：Android 7.0+（API 24），支持 `arm64-v8a`、`armeabi-v7a`、`x86_64`。
-- 工作区内已构建的 APK：`dist/ThemeShift-Android-1.4.0.apk`（`com.themeshift.client`，`versionName 1.4.0`）。
+- 工作区内已构建的 APK：`dist/ThemeShift-Android-1.5.0.apk`（`com.themeshift.client`，`versionName 1.5.0`）。
 - 安装方式：把 APK 复制到手机后允许“安装未知应用”，或连接设备后运行：
 
 ```powershell
-adb install -r dist/ThemeShift-Android-1.4.0.apk
+adb install -r dist/ThemeShift-Android-1.5.0.apk
 ```
 
 > 当前交付 APK 与 CI 构建共用项目内公开的调试证书（`android/app/debug.keystore`），用于直接侧载安装与覆盖升级，不用于应用商店发布。详见下方“构建与签名”。
 
 ## 使用流程
 
-1. **选择源主题**：点“从设备选择文件”，选择原始小米 `.mtz`。客户端会先检查扩展名、空文件、128 MB 上限与 ZIP 容器签名。
-2. **确认方向**：当前内置 `Xiaomi / MIUI → HONOR .hnt`。点“下一步：图标设置”。
-3. **图标设置**：
-   - 拖动“图标边距”滑块（0–72 px，默认 10 px），实时预览内容区变化。
-   - 可选填写主题名称、英文名称、设计师、版本号、中英文简介；留空沿用源主题信息。
-   - 可打开“只分析，不生成主题包”，只查看映射统计和警告；图标边距仍会校验，但不会执行目标图像归一化与输出自检。
-4. **开始移植**：转换在后台 isolate 中执行，可切到其他页面；完成后“当前任务”显示统计、自检、警告与输出文件。
-5. **分享 / 另存**：主题包与映射报告分别通过系统分享面板导出；“新建任务”会把成功任务收进历史记录。导出文件名只使用 ASCII 字符：主题包为 `<标题片段>_honor_icons.hnt`，映射报告为 `<标题片段>_honor_icon_mapping.txt`；标题片段取自标题中的 ASCII 字母、数字与 `.`、`-`、`_`，没有可用字符时使用 `theme`（包内及界面显示的中文主题名不受影响）。
-6. **清理**：在“当前任务”中清理任务文件会删除应用专属目录中的输出与记录，需二次确认。
-7. **检查更新**：到“平台能力 → 应用更新”点“检查应用更新”。若发现新版本，点“下载新版本”会在系统浏览器中打开 GitHub Release 的 APK 下载页；下载后按系统提示安装即可，应用不会自动下载或安装 APK。
+1. **选择源主题**：在“移植”页点“选择文件”，选择原始小米 `.mtz`。客户端会先检查扩展名、空文件、128 MB 上限与 ZIP 容器签名。
+2. **直接开始**：文件检查通过后自动显示当前方向 `Xiaomi / MIUI → HONOR .hnt` 与“开始移植”按钮，默认参数即可直接转换；只有引擎提供多个来源或目标时才会出现平台选择。
+3. **按需调整**：点开“图标与输出”，可拖动图标边距滑块（0–72 px，默认 10 px，实时预览内容区变化），或打开“只分析，不生成主题包”查看映射统计和警告；点开“主题信息”，可选填主题名称、英文名称、设计师、版本号、中英文简介，留空沿用源主题信息。
+4. **开始移植**：转换在后台 isolate 中执行，可切到其他页面；完成后自动进入“任务”页，显示结果文件、自检、警告与统计，并会把成功任务收进历史记录。
+5. **分享 / 另存**：主题包与映射报告分别通过系统分享面板导出；“转换统计”“主题信息”“任务详情”可在结果下方按需展开。导出文件名只使用 ASCII 字符：主题包为 `<标题片段>_honor_icons.hnt`，映射报告为 `<标题片段>_honor_icon_mapping.txt`；标题片段取自标题中的 ASCII 字母、数字与 `.`、`-`、`_`，没有可用字符时使用 `theme`（包内及界面显示的中文主题名不受影响）。
+6. **管理任务**：在“任务”页底部可“新建移植”或“清理任务文件”；清理会删除应用专属目录中的输出与记录，需二次确认。没有进行中的任务时，这里显示最近完成的任务，可直接打开或移除。
+7. **检查更新**：到“设置”页点“检查策略更新”或“检查应用更新”。若发现新版本，点“下载新版本”会在系统浏览器中打开 GitHub Release 的 APK 下载页；下载后按系统提示安装即可，应用不会自动下载或安装 APK。
 
 ## 云端移植策略
 
 - 云端文件位于仓库 `strategy/`：`manifest.json` 列出策略版本、相对地址、SHA-256、大小与最低应用版本；`xiaomi_to_honor.json` 是实际策略（内置映射加 `schema`、`strategy_id`、`version` 字段）。
 - 主地址为 `https://raw.githubusercontent.com/mocehu/themeshift/main/strategy/manifest.json`，镜像为 `https://cdn.jsdelivr.net/gh/mocehu/themeshift@main/strategy/manifest.json`。
-- 客户端启动完成引导后自动检查一次；也可在“平台能力”页点击“检查策略更新”。同步流程：获取清单 → 比较版本 → 下载更新的策略 → 校验大小与 SHA-256 → 解析并校验方向 → 原子写入 `ThemeShift/strategy/active_strategy.json` 与 `active_meta.json`。只接受 HTTPS；云端版本更旧或相同版本校验值不同时会保留当前策略并提示。
+- 客户端启动完成引导后自动检查一次；也可在“设置”页点击“检查策略更新”。同步流程：获取清单 → 比较版本 → 下载更新的策略 → 校验大小与 SHA-256 → 解析并校验方向 → 原子写入 `ThemeShift/strategy/active_strategy.json` 与 `active_meta.json`。只接受 HTTPS；云端版本更旧或相同版本校验值不同时会保留当前策略并提示。
 - 生效时机：正在运行或已完成的任务保留创建时快照；新策略只用于下一个新任务。客户端启动时优先读取有效的本地缓存，否则使用随包内置策略；内置策略本身也可离线工作。
 - 发布新策略（在仓库根目录）：
 
@@ -100,12 +109,12 @@ Android Gradle Plugin 与 Dart AOT 快照器在 Windows 上对非 ASCII 路径�
 pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/build_android.ps1
 ```
 
-脚本会复制到 ASCII 临时目录、构建 release APK，并按 `client/pubspec.yaml` 的版本号复制到 `dist/ThemeShift-Android-<版本>.apk`（当前为 `1.4.0`）。需要代理时可传入 `-ProxyUrl http://127.0.0.1:7890`。
+脚本会复制到 ASCII 临时目录、构建 release APK，并按 `client/pubspec.yaml` 的版本号复制到 `dist/ThemeShift-Android-<版本>.apk`（当前为 `1.5.0`）。需要代理时可传入 `-ProxyUrl http://127.0.0.1:7890`。
 
 ### GitHub Actions 自动构建与发布
 
 - [`.github/workflows/android-release.yml`](../.github/workflows/android-release.yml) 在推送到 `main`、推送 `v*` 标签或手动触发时运行：在 `windows-latest` 上安装 Flutter 3.44.0 与 Temurin JDK 21，执行 `dart analyze lib test tool`，并用 `scripts/build_android.ps1` 构建 release APK。构建产物上传为 Actions artifact，名称为 `ThemeShift-Android-<版本>`。
-- 只有推送 `v*` 标签才会创建 GitHub Release 并更新更新清单：标签必须等于 `v` 加 `client/pubspec.yaml` 中的 `version`（如 `1.4.0+5` 对应 `v1.4.0`）。工作流会上传 APK、计算 SHA-256 与大小，并把版本、下载地址、校验值、发布时间等写入 [`updates/android.json`](../updates/android.json) 后提交回 `main`。
+- 只有推送 `v*` 标签才会创建 GitHub Release 并更新更新清单：标签必须等于 `v` 加 `client/pubspec.yaml` 中的 `version`（如 `1.5.0+6` 对应 `v1.5.0`）。工作流会上传 APK、计算 SHA-256 与大小，并把版本、下载地址、校验值、发布时间等写入 [`updates/android.json`](../updates/android.json) 后提交回 `main`。
 - 发布步骤：先把 `client/pubspec.yaml` 的版本改为新版本（同时更新 `lib/core/models.dart` 中的 `ServiceCatalog.builtIn.version`），提交并推送到 `main`；再推送匹配的标签，例如：
 
   ```powershell
@@ -134,7 +143,7 @@ flutter test
 - `test/strategy_sync_test.dart`：策略清单/文档校验、版本比较、镜像回退、最低应用版本限制、篡改拒绝、缓存读写与控制器启动/手动同步。
 - `test/update_check_test.dart`：应用更新清单解析与字段校验、版本比较、镜像回退、错误提示，以及控制器检查更新与打开下载页面。
 - `test/zip_safety_test.dart`：DOS ZIP 写入、路径/条目/压缩比/加密检查，以及中央目录 ZIP64 大小与偏移解析。
-- `test/widget_test.dart`：工作台流程、360×800 小屏无溢出、关于面板、运行/失败状态，以及平台能力页的策略同步与应用更新交互。
+- `test/widget_test.dart`：单页移植流程、360×800 小屏无溢出、关于面板、运行/失败状态，以及设置页的策略同步与应用更新交互。
 - `test/golden_test.dart`：390×844@2x 截图回归；仅在 Windows 且存在微软雅黑（`msyh.ttc`，回退 `simhei.ttf`）/ Material 图标字体时运行，其他环境自动跳过。测试把系统字体注册到 Forui 的默认字体族、并从 `forui_assets` 加载图标字体，应用本身仍使用未经修改的内置主题。截图输出到 `docs/screenshots/mobile-*.png`。
 
 此外已用 Python 的 `zipfile` + Pillow 对 Dart 引擎输出做过独立复核，并与 Python `MigrationService` 对同一夹具的映射统计、产物条目、图标边界、预览图尺寸和自检结果对照一致。
@@ -157,7 +166,7 @@ lib/
 │   ├── conversion_runner.dart    isolate 后台执行
 │   ├── file_gateway.dart         文件选择、应用存储、系统分享、外部链接
 │   └── theme_shift_controller.dart  离线状态机、策略同步、任务持久化、历史记录
-└── ui/                           工作台、任务、平台能力与 Forui 布局组件
+└── ui/                           移植、任务、设置与 Forui 布局组件
 ```
 
 ### 处理流程
