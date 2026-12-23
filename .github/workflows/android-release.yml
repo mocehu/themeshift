@@ -107,10 +107,13 @@ jobs:
           $existing = @($releases | Where-Object { $_.tagName -eq $env:TAG })
           if ($existing.Count -gt 0) {
             gh release upload $env:TAG $apk --clobber
+            if ($LASTEXITCODE -ne 0) { throw "上传 GitHub Release 安装包失败。" }
+            gh release edit $env:TAG --title "ThemeShift Android $env:VERSION" --notes $notes
+            if ($LASTEXITCODE -ne 0) { throw "更新 GitHub Release 说明失败。" }
           } else {
             gh release create $env:TAG $apk --title "ThemeShift Android $env:VERSION" --notes $notes --verify-tag
+            if ($LASTEXITCODE -ne 0) { throw "发布 GitHub Release 失败。" }
           }
-          if ($LASTEXITCODE -ne 0) { throw "发布 GitHub Release 失败。" }
 
       - name: Update in-app update manifest
         if: startsWith(github.ref, 'refs/tags/v')
