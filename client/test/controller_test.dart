@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:themeshift_client/core/mapping.dart';
 import 'package:themeshift_client/core/models.dart';
+import 'package:themeshift_client/core/strategy_sync.dart';
 import 'package:themeshift_client/core/theme_shift_controller.dart';
 
 import 'test_support.dart';
@@ -22,12 +23,16 @@ void main() {
     required Directory dataDir,
     required FakeDeviceFileGateway gateway,
     ControlledConversionRunner? runner,
+    StrategySyncService? strategySync,
+    bool autoSyncStrategy = false,
   }) {
     return ThemeShiftController(
       runner: runner ?? DirectConversionRunner(mapping),
       gateway: gateway,
       mapping: mapping,
       mappingJson: mappingJson,
+      strategySync: strategySync,
+      autoSyncStrategy: autoSyncStrategy,
     );
   }
 

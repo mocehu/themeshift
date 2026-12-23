@@ -1,6 +1,6 @@
 # ThemeShift Android 客户端
 
-使用 Flutter 编写的 **本地离线** 客户端：在 Android 手机上直接完成小米 `.mtz` 图标主题到荣耀 `.hnt` 图标包的转换。界面与全部业务逻辑都在设备本地运行，**不连接服务器，也不申请 `INTERNET` 权限**。
+使用 Flutter 编写的 **本地转换 + 云端策略同步** 客户端：在 Android 手机上直接完成小米 `.mtz` 图标主题到荣耀 `.hnt` 图标包的转换。主题文件解析与转换全部在设备本地运行，不上传任何文件；只有移植匹配策略会通过 HTTPS 自动同步。
 
 当前内置方向与 Python 核心保持一致：`Xiaomi / MIUI .mtz → HONOR .hnt`，仅迁移图标与已登记的动态图标资源。
 
@@ -20,7 +20,7 @@
 
 - **三步工作台**：选择 `.mtz` 与转换方向 → 调整图标边距、主题信息、只分析模式 → 本地转换与结果。
 - **真正的本地业务**：Dart 移植了现有转换核心，包括 MTZ 读取、包名映射、图标归一化、动态资源映射、荣耀描述文件、四张预览图、`.hnt` 打包和输出回读自检。
-- **不联网**：正式 APK 不申请 `INTERNET` 权限；只有点击“前往 mtztheme.com”时才由系统浏览器打开外部链接。
+- **云端策略同步**：移植匹配规则独立于应用版本发布。启动时及在“平台能力”中点击“检查策略更新”后，从云端拉取带 SHA-256 校验的策略；校验通过后保存到本地缓存并用于下一个任务，无需重新安装应用。无网络时使用缓存或应用内置策略。
 - **可验证**：输出后自动校验画布尺寸、安全区越界、预览图尺寸、描述文件 LF/无 BOM、`extraContentFlag` 与 ZIP 的 DOS 属性。
 - **本机任务记录**：只保留最近 5 个成功历史任务；中断的转换会被标记为失败并说明原因。
 - **分享 / 另存**：输出先保存在应用专属目录，通过系统分享面板保存到文件管理器、网盘或发送给主题管理器。
@@ -35,11 +35,11 @@
 ## 安装
 
 - 系统要求：Android 7.0+（API 24），支持 `arm64-v8a`、`armeabi-v7a`、`x86_64`。
-- 工作区内已构建的 APK：`dist/ThemeShift-Android-1.2.0.apk`（`com.themeshift.client`，`versionName 1.2.0`）。
+- 工作区内已构建的 APK：`dist/ThemeShift-Android-1.3.0.apk`（`com.themeshift.client`，`versionName 1.3.0`）。
 - 安装方式：把 APK 复制到手机后允许“安装未知应用”，或连接设备后运行：
 
 ```powershell
-adb install -r dist/ThemeShift-Android-1.2.0.apk
+adb install -r dist/ThemeShift-Android-1.3.0.apk
 ```
 
 > 当前交付 APK 使用 Android 调试证书签名，用于直接侧载安装；上架应用商店前请配置自己的正式签名。详见下方“构建与签名”。
@@ -56,12 +56,27 @@ adb install -r dist/ThemeShift-Android-1.2.0.apk
 5. **分享 / 另存**：主题包与映射报告分别通过系统分享面板导出；“新建任务”会把成功任务收进历史记录。导出文件名只使用 ASCII 字符：主题包为 `<标题片段>_honor_icons.hnt`，映射报告为 `<标题片段>_honor_icon_mapping.txt`；标题片段取自标题中的 ASCII 字母、数字与 `.`、`-`、`_`，没有可用字符时使用 `theme`（包内及界面显示的中文主题名不受影响）。
 6. **清理**：在“当前任务”中清理任务文件会删除应用专属目录中的输出与记录，需二次确认。
 
+## 云端移植策略
+
+- 云端文件位于仓库 `strategy/`：`manifest.json` 列出策略版本、相对地址、SHA-256、大小与最低应用版本；`xiaomi_to_honor.json` 是实际策略（内置映射加 `schema`、`strategy_id`、`version` 字段）。
+- 主地址为 `https://raw.githubusercontent.com/mocehu/themeshift/main/strategy/manifest.json`，镜像为 `https://cdn.jsdelivr.net/gh/mocehu/themeshift@main/strategy/manifest.json`。
+- 客户端启动完成引导后自动检查一次；也可在“平台能力”页点击“检查策略更新”。同步流程：获取清单 → 比较版本 → 下载更新的策略 → 校验大小与 SHA-256 → 解析并校验方向 → 原子写入 `ThemeShift/strategy/active_strategy.json` 与 `active_meta.json`。只接受 HTTPS；云端版本更旧或相同版本校验值不同时会保留当前策略并提示。
+- 生效时机：正在运行或已完成的任务保留创建时快照；新策略只用于下一个新任务。客户端启动时优先读取有效的本地缓存，否则使用随包内置策略；内置策略本身也可离线工作。
+- 发布新策略（在仓库根目录）：
+
+  ```powershell
+  pwsh -NoProfile -File scripts/publish_strategy.ps1 -Version 2026.12.24.1 -Notes "更新说明"
+  git add strategy && git commit -m "chore: publish strategy 2026.12.24.1" && git push
+  ```
+
+  脚本默认读取 `client/assets/mappings/xiaomi_to_honor.json`，也可用 `-SourcePath` 指定其他同方向 JSON；`-AlsoUpdateBundled` 会同时更新随包内置的兜底策略。版本号由发布者提供（也可省略自动按时间生成），需大于当前版本才能让客户端升级。推送后已安装的客户端会自动获取，无需发版或重新安装。
+
 ## 本地数据与隐私
 
 - 应用数据位于系统分配给本应用的文档目录下：`ThemeShift/jobs/<任务编号>/artifacts/`、`ThemeShift/last_job.json` 与 `ThemeShift/history/`。
-- 输入文件由系统文件选择器授权读取；没有云同步、账号、统计 SDK 或第三方上传服务。仅当系统只提供 `content://` 句柄时，文件才会复制到应用临时目录的 `themeshift-picked/` 缓存（含 128 MB 大小上限）；直接文件路径不会被复制。应用启动、替换选择、移除文件、转换结束或清理任务时会删除应用拥有的缓存副本。
+- 输入文件由系统文件选择器授权读取；没有账号、统计 SDK、文件云同步或第三方上传服务；唯一的网络请求是获取上述移植策略清单与 JSON（HTTPS，只读）。仅当系统只提供 `content://` 句柄时，文件才会复制到应用临时目录的 `themeshift-picked/` 缓存（含 128 MB 大小上限）；直接文件路径不会被复制。应用启动、替换选择、移除文件、转换结束或清理任务时会删除应用拥有的缓存副本。
 - 输出只保存在本机，直到你主动清理或卸载应用。
-- 权限：正式包只包含 AndroidX 自动生成的 `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`，**不包含网络、存储、相机、通讯录等权限**。调试包额外包含 `INTERNET`，仅用于 Flutter 热重载/调试，不会出现在 release APK 中。
+- 权限：release 包仅申请 `INTERNET`（用于 HTTPS 获取移植策略）以及 AndroidX 自动生成的 `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`；不申请存储、相机、通讯录等权限。`usesCleartextTraffic="false"`，策略请求仅允许 HTTPS。调试包因 Flutter 工具需要同样带有 `INTERNET`。
 - `mtztheme.com` 是第三方素材站点；客户端仅在你主动点击时通过系统浏览器打开，不读取、不上传任何文件。
 
 ## 构建与签名
@@ -83,7 +98,7 @@ Android Gradle Plugin 与 Dart AOT 快照器在 Windows 上对非 ASCII 路径�
 pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/build_android.ps1
 ```
 
-脚本会复制到 ASCII 临时目录、构建 release APK 并复制到 `dist/ThemeShift-Android-1.2.0.apk`。需要代理时可传入 `-ProxyUrl http://127.0.0.1:7890`。
+脚本会复制到 ASCII 临时目录、构建 release APK，并按 `client/pubspec.yaml` 的版本号复制到 `dist/ThemeShift-Android-<版本>.apk`（当前为 `1.3.0`）。需要代理时可传入 `-ProxyUrl http://127.0.0.1:7890`。
 
 ### 正式签名
 
@@ -100,8 +115,9 @@ flutter test
 - `test/converter_test.dart`：真实夹具端到端转换、边距、元数据覆盖、动态资源、目录回退、错误输入、确定性。
 - `test/core_fixes_test.dart`：半透明图标缩放、文件选择流式缓存限额/失败清理，以及跨平台原子替换的文件语义。
 - `test/controller_test.dart`：表单状态、离线转换流程、只分析、失败持久化、重启恢复、历史与清理。
+- `test/strategy_sync_test.dart`：策略清单/文档校验、版本比较、镜像回退、最低应用版本限制、篡改拒绝、缓存读写与控制器启动/手动同步。
 - `test/zip_safety_test.dart`：DOS ZIP 写入、路径/条目/压缩比/加密检查，以及中央目录 ZIP64 大小与偏移解析。
-- `test/widget_test.dart`：工作台流程、360×800 小屏无溢出、关于面板、运行/失败状态。
+- `test/widget_test.dart`：工作台流程、360×800 小屏无溢出、关于面板、运行/失败状态，以及平台能力页的策略同步交互。
 - `test/golden_test.dart`：390×844@2x 截图回归；仅在 Windows 且存在微软雅黑（`msyh.ttc`，回退 `simhei.ttf`）/ Material 图标字体时运行，其他环境自动跳过。测试把系统字体注册到 Forui 的默认字体族、并从 `forui_assets` 加载图标字体，应用本身仍使用未经修改的内置主题。截图输出到 `docs/screenshots/mobile-*.png`。
 
 此外已用 Python 的 `zipfile` + Pillow 对 Dart 引擎输出做过独立复核，并与 Python `MigrationService` 对同一夹具的映射统计、产物条目、图标边界、预览图尺寸和自检结果对照一致。
@@ -110,25 +126,26 @@ flutter test
 
 ```
 lib/
-├── main.dart                     应用入口：加载内置映射、创建控制器
+├── main.dart                     应用入口：加载内置映射与策略同步服务、创建控制器
 ├── app.dart                      Forui 中性主题、MaterialApp 与启动页
 ├── core/
 │   ├── converter.dart            本地转换主流程、MTZ 读取、HONOR 写入、回读自检
 │   ├── mapping.dart              包名/动态资源映射（JSON 驱动）
+│   ├── strategy_sync.dart        云端策略清单、校验、缓存与 HTTPS 下载
 │   ├── imaging.dart              有界解码、图标归一化、预览网格
 │   ├── zip_safety.dart           有界 ZIP 读取与 DOS 兼容 ZIP 写入
 │   ├── models.dart               数据模型与平台能力
 │   ├── naming.dart               文件名清理与 Windows 设备名保护
 │   ├── conversion_runner.dart    isolate 后台执行
 │   ├── file_gateway.dart         文件选择、应用存储、系统分享、外部链接
-│   └── theme_shift_controller.dart  离线状态机、任务持久化、历史记录
+│   └── theme_shift_controller.dart  离线状态机、策略同步、任务持久化、历史记录
 └── ui/                           工作台、任务、平台能力与 Forui 布局组件
 ```
 
 ### 处理流程
 
 1. **读取**：校验输入大小/扩展名/ZIP 签名；预检外层与 `icons` 内层 ZIP；解析 `description.xml` 元数据；收集 `res/drawable*` 静态图标与 `dynamic_icons` 资源（支持 `icons` 内层包或 `icons/` 目录，以及非标准目录回退扫描）。
-2. **映射**：按内置 `assets/mappings/xiaomi_to_honor.json` 做有向系统应用映射、第三方直通、跳过未匹配系统项，并按登记表转换动态资源；同一源图标可映射到多个目标包。
+2. **映射**：优先使用校验通过的云端缓存策略，否则使用内置 `assets/mappings/xiaomi_to_honor.json`；按策略做有向系统应用映射、第三方直通、跳过未匹配系统项，并按登记表转换动态资源；同一源图标可映射到多个目标包。
 3. **归一化**：有界解码 PNG；按最长边等比缩小到内容区（不放大）；小倍率使用三次插值，超过 3.5 倍缩小使用区域平均；含透明通道的图标先预乘 alpha、缩放后再还原直通 alpha，避免把透明像素里的隐藏 RGB 混入边缘形成暗边；最后在透明 192×192 画布上居中叠加。
 4. **写出**：生成 `description.xml`（UTF-8 无 BOM、LF）、内层 `icons` ZIP、四张 JPEG 预览（510×345、640×640、1080×2160×2）、外层 `.hnt`；ZIP 使用固定时间戳、MS-DOS 来源与 DOS 属性，父目录显式写入。导出的 `.hnt` 与 `.txt` 文件名使用纯 ASCII 的标题片段与英文后缀，避免系统分享面板或外部应用无法处理中文文件名。
 5. **自检**：重新打开产物，校验内层 PNG 画布/安全区、预览图尺寸、描述文件格式与 `extraContentFlag`、外层与内层 ZIP 条目的实际 DOS 属性；缺少 `icons` 也判定失败；不通过则不发布输出。
@@ -150,7 +167,7 @@ Dart 引擎是独立移植，产物结构、包名映射、统计、安全区边
 - 只支持 `Xiaomi / MIUI .mtz → HONOR .hnt` 的图标方向；反向与其他品牌尚未实现。
 - 不迁移壁纸、锁屏、字体、状态栏或系统 UI；动态图标只转换登记表中的资源，不保证动态行为等价。
 - 输出通过系统分享面板导出，不会自动写入公共 `Downloads` 目录（Android 分区存储下由用户选择保存位置）。
-- 正式包不联网；调试包因 Flutter 工具需要带 `INTERNET` 权限。
+- release 包只申请 `INTERNET` 权限用于 HTTPS 同步移植策略；若网络不可用，会继续使用本地缓存或内置策略，主题转换不依赖网络。
 
 ## 免责声明
 

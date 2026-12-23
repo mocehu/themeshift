@@ -525,8 +525,10 @@ class _SettingsStep extends StatelessWidget {
         const SizedBox(height: 12),
         FItem(
           prefix: Icon(FLucideIcons.shieldCheck),
-          title: Text('本地离线处理'),
-          subtitle: Text('所有转换都在本机完成，文件不会上传到任何服务器。mtztheme.com 为外部链接。'),
+          title: Text('文件本地处理，策略自动同步'),
+          subtitle: Text(
+            '所有转换都在本机完成，文件不会上传到任何服务器；仅移植匹配策略会通过 HTTPS 从云端更新。mtztheme.com 为外部链接。',
+          ),
         ),
         if (c.formError != null) ...[
           const SizedBox(height: 12),

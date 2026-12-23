@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 import 'package:themeshift_client/app.dart';
 import 'package:themeshift_client/core/mapping.dart';
 import 'package:themeshift_client/core/models.dart';
+import 'package:themeshift_client/core/strategy_sync.dart';
 import 'package:themeshift_client/core/theme_shift_controller.dart';
 
 import 'test_support.dart';
@@ -64,6 +65,8 @@ void main() {
     WidgetTester tester, {
     bool pickDemo = true,
     ControlledConversionRunner? runner,
+    StrategySyncService? strategySync,
+    bool autoSyncStrategy = false,
   }) async {
     final temp = createTempDirectory('themeshift-widget-');
     addTearDown(() {
@@ -78,6 +81,8 @@ void main() {
       gateway: gateway,
       mapping: mapping,
       mappingJson: mappingJson,
+      strategySync: strategySync,
+      autoSyncStrategy: autoSyncStrategy,
     );
     addTearDown(controller.dispose);
     await tester.runAsync(() => controller.bootstrap());
@@ -216,15 +221,18 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('about sheet explains offline processing', (tester) async {
+  testWidgets('about sheet explains local processing and strategy sync', (
+    tester,
+  ) async {
     await setPhoneSize(tester);
     final harness = await createHarness(tester, pickDemo: false);
     await tester.pumpWidget(ThemeShiftApp(controller: harness.controller));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('local_info_button')));
     await tester.pumpAndSettle();
-    expect(find.text('所有处理都在本机完成'), findsOneWidget);
-    expect(find.textContaining('应用不连接服务器'), findsOneWidget);
+    expect(find.text('主题文件只在本机处理'), findsOneWidget);
+    expect(find.textContaining('只通过 HTTPS 下载移植匹配策略'), findsOneWidget);
+    expect(find.textContaining('不会上传你的文件'), findsOneWidget);
     expect(find.textContaining('商标归各自权利人'), findsOneWidget);
     final surface = tester.widget<DecoratedBox>(
       find.byKey(const Key('about_sheet_surface')),
@@ -237,7 +245,7 @@ void main() {
     expect(closeButton.bottom, lessThanOrEqualTo(844));
     await tester.tap(find.text('知道了'));
     await tester.pumpAndSettle();
-    expect(find.text('所有处理都在本机完成'), findsNothing);
+    expect(find.text('主题文件只在本机处理'), findsNothing);
   });
 
   testWidgets('a controlled running job updates progress and reports errors', (
@@ -432,6 +440,52 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(FDialog), findsNothing);
     expect(controller.job, isNotNull);
+  });
+
+  testWidgets('capabilities page syncs the latest cloud strategy', (
+    tester,
+  ) async {
+    await setPhoneSize(tester);
+    const manifestUrl = 'https://strategy.test/manifest.json';
+    final nextJson = strategyJsonWithVersion('2026.12.29.1');
+    final fetcher = FakeStrategyFetcher()..hold = Completer<void>();
+    fetcher.putText(
+      manifestUrl,
+      strategyManifestJson(version: '2026.12.29.1', strategyJson: nextJson),
+    );
+    fetcher.putText('https://strategy.test/xiaomi_to_honor.json', nextJson);
+    final harness = await createHarness(
+      tester,
+      strategySync: StrategySyncService(
+        fetcher: fetcher,
+        manifestUrls: [manifestUrl],
+        appVersion: ServiceCatalog.builtIn.version,
+      ),
+    );
+    final controller = harness.controller;
+    await tester.pumpWidget(ThemeShiftApp(controller: controller));
+    await tester.pumpAndSettle();
+    controller.selectTab(2);
+    await tester.pumpAndSettle();
+
+    expect(find.text('策略版本 2026.12.23.1'), findsOneWidget);
+    expect(find.text('应用内置'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('strategy_sync_button')));
+    await tester.pump();
+    expect(find.text('正在检查更新…'), findsOneWidget);
+    expect(find.text('应用内置'), findsOneWidget);
+
+    fetcher.hold!.complete();
+    await _pumpUntil(
+      tester,
+      () => find.text('策略版本 2026.12.29.1').evaluate().isNotEmpty,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('策略版本 2026.12.29.1'), findsOneWidget);
+    expect(find.text('云端已同步'), findsOneWidget);
+    expect(find.textContaining('已同步最新策略（2026.12.29.1）'), findsOneWidget);
+    expect(controller.mapping.systemAppMap, isNotEmpty);
+    expect(tester.takeException(), isNull);
   });
 }
 

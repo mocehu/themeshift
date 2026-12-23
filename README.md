@@ -1,13 +1,13 @@
 # ThemeShift / 主题移植
 
-跨品牌手机主题移植工具，提供 **CLI**、**本地 Web 工作台**与**本地离线 Android 客户端（Flutter）**。当前实际支持把**小米 `.mtz` 的图标**移植为**荣耀 `.hnt`**；多品牌双向适配架构已准备好，但反向转换和其他品牌尚未实现。
+跨品牌手机主题移植工具，提供 **CLI**、**本地 Web 工作台**与 **Android 客户端（Flutter，本地转换 + 云端策略同步）**。当前实际支持把**小米 `.mtz` 的图标**移植为**荣耀 `.hnt`**；多品牌双向适配架构已准备好，但反向转换和其他品牌尚未实现。
 
 > 本项目是非官方工具，与小米、荣耀无隶属关系。仓库不附带任何主题素材。锁屏、壁纸、字体和系统界面目前不迁移。
 
 ## 特性
 
 - **轻量 Web**：Python + FastAPI / Uvicorn 后端，原生 HTML/CSS/JavaScript 前端；无 Node 构建链、数据库、Redis、Celery 或外部 CDN。
-- **离线 Android 客户端**：Flutter 界面 + 纯 Dart 本地转换引擎；界面统一使用 Forui 的 neutral light touch 内置主题，不维护自定义样式；不连接服务器、不申请 `INTERNET` 权限，直接在设备上完成 MTZ 解析、映射、图像归一化、HNT 打包、回读自检与分享导出。
+- **Android 客户端**：Flutter 界面 + 纯 Dart 本地转换引擎；界面统一使用 Forui 的 neutral light touch 内置主题，不维护自定义样式；MTZ 解析、映射、图像归一化、HNT 打包、回读自检与分享导出都在设备上完成，只通过 HTTPS 下载移植匹配策略，不上传主题文件。
 - **共用业务核心**：CLI 与 Web 调用同一 `MigrationService`，避免 Python 侧两套转换逻辑；Android 客户端另有与规范对齐的离线 Dart 移植（见[客户端文档](client/README.md)）。
 - **可扩展品牌**：版本化平台档案可同时注册读取器与写出器，显式声明模块能力和方向映射；兼容原 v1 档案。
 - **可扩展中间模型**：版本化 IR、模块资源槽与 `ModuleTransformer` 接口为后续壁纸等模块预留边界，不盲目直通未知资源。
@@ -27,7 +27,7 @@
 
 ![运行中的本地任务](docs/screenshots/mobile-task-running.png)
 ![自检与分享导出](docs/screenshots/mobile-task-artifacts.png)
-![离线平台能力](docs/screenshots/mobile-capabilities.png)
+![平台能力与策略同步](docs/screenshots/mobile-capabilities.png)
 
 <sub>Android 截图由 Flutter golden 测试在 390×844@2x 逻辑尺寸下生成，使用合成测试素材与固定演示时间。</sub>
 
@@ -43,7 +43,7 @@
 
 <sub>截图由 Playwright 在本地服务上生成，使用合成测试素材。</sub>
 
-## Android 客户端（本地离线）
+## Android 客户端（本地转换 + 云端策略）
 
 客户端源码位于 [client/](client/README.md)，使用 Flutter 3.44 / Dart 3.12。界面统一使用 Forui 的 `FTheme.neutral.light.touch` 内置主题，配色、字体、控件与反馈均来自该主题，不维护自定义配色或文字样式。界面包含“工作台 / 当前任务 / 平台能力”三个标签，支持：
 
@@ -53,13 +53,19 @@
 - 半透明图标采用预乘 alpha 缩放避免暗边；文件选择缓存有大小上限与失败清理，输出先暂存并带失败回滚保护；
 - 通过系统分享面板导出主题包与映射报告，保留最近 5 个历史任务，支持清理与中断恢复提示。
 
-**完全离线**：release APK 不包含 `INTERNET` 权限，也不需要启动 Python 服务。只有主动点击 `mtztheme.com` 素材入口时才会调用系统浏览器。
+**文件不离开设备，策略可云端更新**：release APK 仅申请用于 HTTPS 下载移植匹配策略的 `INTERNET` 权限，不需要启动 Python 服务。移植匹配规则独立于应用版本发布：客户端启动时及在“平台能力”中手动点击后拉取最新策略，校验通过后用于下一个任务，无需重新安装 APK。只有主动点击 `mtztheme.com` 素材入口时才会调用系统浏览器。
 
-工作区提供可直接侧载安装的 APK（Android 7.0+，`com.themeshift.client` 1.2.0，当前使用调试证书签名）：
+工作区提供可直接侧载安装的 APK（Android 7.0+，`com.themeshift.client` 1.3.0，当前使用调试证书签名）：
 
 ```powershell
-adb install -r dist/ThemeShift-Android-1.2.0.apk
+adb install -r dist/ThemeShift-Android-1.3.0.apk
 ```
+
+### 云端移植策略
+
+- 清单：[strategy/manifest.json](strategy/manifest.json)（主源 `https://raw.githubusercontent.com/mocehu/themeshift/main/strategy/manifest.json`，镜像为 jsDelivr）。策略：[strategy/xiaomi_to_honor.json](strategy/xiaomi_to_honor.json)。
+- 清单记录策略版本、相对地址、大小、SHA-256 与最低应用版本。客户端校验后原子写入本地缓存；启动时优先使用有效缓存，否则回退到随包内置策略。云端版本更旧或校验失败时不会覆盖当前策略。
+- 发布新策略：修改 `client/assets/mappings/xiaomi_to_honor.json`（或通过 `-SourcePath` 指定同方向 JSON），在仓库根目录运行 `pwsh -NoProfile -File scripts/publish_strategy.ps1 -Version 2026.12.24.1 -Notes "更新说明"`，然后提交并推送 `strategy/`。已安装的客户端会自动获取，无需重新安装或发版；`-AlsoUpdateBundled` 可同时更新随包内置的兜底策略。
 
 从源码构建与测试（在 `client/` 目录）：
 
@@ -226,8 +232,9 @@ themeshift/
 │       ├── settings.py   # 服务限额
 │       └── static/       # 原生 HTML / CSS / JavaScript
 ├── tests/                # unittest + 可选真实 ASGI API 测试
-├── client/               # Flutter Android 离线客户端（Dart 本地转换引擎）
-├── scripts/              # 可选真实浏览器冒烟检查
+├── client/               # Flutter Android 客户端（Dart 本地转换引擎）
+├── strategy/             # 云端移植策略清单与 JSON（App 自动同步）
+├── scripts/              # Android 构建、策略发布与可选真实浏览器冒烟检查
 ├── dist/                 # 本地构建的安装包（未纳入版本控制）
 ├── docs/
 └── examples/
@@ -302,10 +309,14 @@ Versioned profiles allow independent readers and writers for the same vendor;
 a neutral IR and module-transformer interfaces prepare future full-theme work.
 Only Xiaomi-to-HONOR icons are implemented today.
 
-An offline Flutter Android client lives in [`client/`](client/README.md). Its
-pure-Dart engine performs MTZ reading, package mapping, icon normalization,
-preview rendering, HNT packaging and self-verification entirely on-device. The
-release APK requests no `INTERNET` permission and requires no server.
+An offline-first Flutter Android client lives in [`client/`](client/README.md).
+Its pure-Dart engine performs MTZ reading, package mapping, icon normalization,
+preview rendering, HNT packaging and self-verification entirely on-device.
+Migration mappings are published in [`strategy/`](strategy/manifest.json) and
+synchronized over HTTPS at launch (with a bundled fallback and local cache), so
+mapping updates do not require reinstalling the app. The release APK requests
+`INTERNET` only for fetching the verified strategy manifest and JSON; theme
+files are never uploaded.
 
 Install `.[web]` and run `python -m themeshift serve` for the local workspace at
 `http://127.0.0.1:8765`. The FastAPI backend and dependency-free browser UI share

@@ -4,6 +4,7 @@
 /// owns form state, local job persistence, recent-task history and UI actions.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -16,6 +17,7 @@ import 'conversion_runner.dart';
 import 'file_gateway.dart';
 import 'mapping.dart';
 import 'models.dart';
+import 'strategy_sync.dart';
 
 class DirectionInfo {
   const DirectionInfo({
@@ -41,22 +43,50 @@ class ThemeShiftController extends ChangeNotifier {
   ThemeShiftController({
     required this.runner,
     required this.gateway,
-    required this.mapping,
-    required this.mappingJson,
+    required PackageMap mapping,
+    required String mappingJson,
     ServiceCatalog? catalog,
     this.jobIdGenerator,
     this.now,
-  }) : catalog = catalog ?? ServiceCatalog.builtIn {
+    StrategySyncService? strategySync,
+    this.autoSyncStrategy = true,
+  }) : catalog = catalog ?? ServiceCatalog.builtIn,
+       _strategy = bundledStrategySnapshot(mappingJson),
+       _strategySync =
+           strategySync ??
+           StrategySyncService(
+             fetcher: const HttpStrategyFetcher(),
+             appVersion: ServiceCatalog.builtIn.version,
+           ) {
+    _mapping = mapping;
+    _mappingJson = mappingJson;
     _iconMargin = _targetPlatform?.margin?.defaultValue;
   }
 
   final ConversionRunner runner;
   final DeviceFileGateway gateway;
-  final PackageMap mapping;
-  final String mappingJson;
   final ServiceCatalog catalog;
   final String Function()? jobIdGenerator;
   final DateTime Function()? now;
+  final bool autoSyncStrategy;
+  final StrategySyncService _strategySync;
+  late PackageMap _mapping;
+  late String _mappingJson;
+  StrategySnapshot _strategy;
+  bool _checkingStrategy = false;
+  String? _strategyMessage;
+  bool _strategyMessageIsError = false;
+  DateTime? _strategyCheckedAt;
+
+  /// Mapping used for new conversions. It starts as the bundled strategy and
+  /// is replaced by a validated cached or freshly downloaded cloud strategy.
+  PackageMap get mapping => _mapping;
+  String get mappingJson => _mappingJson;
+  StrategySnapshot get strategy => _strategy;
+  bool get checkingStrategy => _checkingStrategy;
+  String? get strategyMessage => _strategyMessage;
+  bool get strategyMessageIsError => _strategyMessageIsError;
+  DateTime? get strategyCheckedAt => _strategyCheckedAt;
 
   static const metadataKeys = [
     'title',
@@ -235,6 +265,11 @@ class ThemeShiftController extends ChangeNotifier {
       _dataDir = dataDir;
       await Directory(p.join(dataDir.path, 'jobs')).create(recursive: true);
       await Directory(p.join(dataDir.path, 'history')).create(recursive: true);
+      final cached = await _strategySync.readCache(dataDir);
+      if (cached != null &&
+          compareStrategyVersions(cached.version, _strategy.version) >= 0) {
+        _applyStrategy(cached);
+      }
 
       final lastFile = File(p.join(dataDir.path, 'last_job.json'));
       JobSnapshot? current;
@@ -337,6 +372,54 @@ class ThemeShiftController extends ChangeNotifier {
     }
     _bootstrapping = false;
     _notify();
+    if (autoSyncStrategy && !_disposed) {
+      unawaited(syncStrategy());
+    }
+  }
+
+  /// Downloads and verifies the latest migration strategy. Only a fully
+  /// validated strategy replaces the one used for subsequent jobs; any
+  /// failure keeps the current mapping and exposes a readable message.
+  Future<void> syncStrategy() async {
+    if (_checkingStrategy) return;
+    _checkingStrategy = true;
+    _strategyMessage = null;
+    _strategyMessageIsError = false;
+    _notify();
+    try {
+      final dataDir = _dataDir ?? await gateway.appDataDirectory();
+      _dataDir = dataDir;
+      final result = await _strategySync.sync(
+        dataDir: dataDir,
+        current: _strategy,
+      );
+      _strategyCheckedAt = result.checkedAt;
+      _strategyMessage = result.message;
+      final updated = result.snapshot;
+      if (result.updated && updated != null) {
+        _applyStrategy(updated);
+      }
+    } on StrategySyncException catch (error) {
+      _strategyMessage = error.message;
+      _strategyMessageIsError = true;
+      _strategyCheckedAt = _now();
+    } catch (_) {
+      _strategyMessage = '云端策略暂时不可用，请稍后重试。';
+      _strategyMessageIsError = true;
+      _strategyCheckedAt = _now();
+    }
+    _checkingStrategy = false;
+    _notify();
+  }
+
+  void _applyStrategy(StrategySnapshot snapshot) {
+    final document = parseStrategyDocument(
+      snapshot.json,
+      expectedVersion: snapshot.version,
+    );
+    _mapping = document.mapping;
+    _mappingJson = snapshot.json;
+    _strategy = snapshot;
   }
 
   // --------------------------------------------------------------- form state
@@ -562,6 +645,7 @@ class ThemeShiftController extends ChangeNotifier {
       return;
     }
     final file = _selectedFile!;
+    final strategyJson = _mappingJson;
     final overrides = MetadataOverrides(
       title: _metadata['title'] ?? '',
       titleEn: _metadata['titleEn'] ?? '',
@@ -620,7 +704,7 @@ class ThemeShiftController extends ChangeNotifier {
           metadata: overrides,
           iconMargin: marginSpec == null ? null : iconMargin,
         ),
-        mappingJson: mappingJson,
+        mappingJson: strategyJson,
         onProgress: (percent, stage) {
           if (_disposed) return;
           final current = _job;

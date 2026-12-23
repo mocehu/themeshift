@@ -10,12 +10,53 @@ import 'package:themeshift_client/core/converter.dart';
 import 'package:themeshift_client/core/file_gateway.dart';
 import 'package:themeshift_client/core/mapping.dart';
 import 'package:themeshift_client/core/models.dart';
+import 'package:themeshift_client/core/strategy_sync.dart';
 import 'package:themeshift_client/core/zip_safety.dart';
 
 String loadMappingJson() =>
     File('assets/mappings/xiaomi_to_honor.json').readAsStringSync();
 
 PackageMap loadMapping() => PackageMap.fromJson(jsonDecode(loadMappingJson()));
+
+String strategyJsonWithVersion(
+  String version, {
+  Map<String, List<String>>? appMap,
+}) {
+  final data = (jsonDecode(loadMappingJson()) as Map).cast<String, Object?>();
+  data['version'] = version;
+  if (appMap != null) {
+    final existing = (data['system_app_map'] as Map).cast<String, Object?>();
+    existing.addAll(appMap);
+    data['system_app_map'] = existing;
+  }
+  return jsonEncode(data);
+}
+
+String strategyManifestJson({
+  required String version,
+  required String strategyJson,
+  String url = 'xiaomi_to_honor.json',
+  String minAppVersion = '1.3.0',
+  String? sha256,
+  int? size,
+}) {
+  final bytes = utf8.encode(strategyJson);
+  return jsonEncode({
+    'schema': 1,
+    'updated_at': '2026-12-23T00:00:00Z',
+    'strategies': [
+      {
+        'id': strategyId,
+        'version': version,
+        'url': url,
+        'sha256': sha256 ?? sha256Hex(bytes),
+        'size': size ?? bytes.length,
+        'min_app_version': minAppVersion,
+        'notes': '测试策略',
+      },
+    ],
+  });
+}
 
 Directory createTempDirectory([String prefix = 'themeshift-test-']) =>
     Directory.systemTemp.createTempSync(prefix);
@@ -58,6 +99,27 @@ class ControlledConversionRunner implements ConversionRunner {
       return completer!.future;
     }
     return nextResult!;
+  }
+}
+
+/// Serves canned strategy responses so tests never touch the network.
+class FakeStrategyFetcher implements StrategyFetcher {
+  final Map<String, Uint8List> responses = {};
+  final List<Uri> requested = [];
+  Object? error;
+  Completer<void>? hold;
+
+  void putText(String url, String body) {
+    responses[url] = Uint8List.fromList(utf8.encode(body));
+  }
+
+  @override
+  Future<Uint8List> fetch(Uri uri, {required int maxBytes}) async {
+    requested.add(uri);
+    if (hold != null) await hold!.future;
+    final response = responses[uri.toString()];
+    if (response != null) return response;
+    throw error ?? const StrategySyncException('无法连接云端策略服务，请检查网络后重试。');
   }
 }
 

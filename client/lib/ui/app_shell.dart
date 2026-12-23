@@ -108,14 +108,14 @@ Future<void> _showAboutSheet(
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      '本地离线版 · v${controller.catalog.version}',
+                      '本地离线转换 · v${controller.catalog.version}',
                       style: theme.typography.body.sm,
                     ),
                     const SizedBox(height: 16),
                     const InfoPanel(
-                      title: '所有处理都在本机完成',
+                      title: '主题文件只在本机处理',
                       message:
-                          '选择主题、解析 MTZ、归一化图标、生成 HNT 和自检都在设备上执行。应用不连接服务器，也不会上传你的文件。',
+                          '解析 MTZ、归一化图标、生成 HNT 和自检都在设备上执行。应用只通过 HTTPS 下载移植匹配策略，不会上传你的文件。',
                       icon: FLucideIcons.shieldCheck,
                     ),
                     const SizedBox(height: 12),
@@ -139,7 +139,7 @@ Future<void> _showAboutSheet(
                       prefix: const Icon(FLucideIcons.externalLink),
                       title: const Text('外部链接'),
                       subtitle: const Text(
-                        '只有素材入口 mtztheme.com 会在你主动点击后由系统浏览器打开；该站为第三方站点。',
+                        '联网仅用于从 GitHub 获取移植匹配策略。mtztheme.com 只会在你主动点击后由系统浏览器打开；该站为第三方站点。',
                         maxLines: 3,
                       ),
                     ),
@@ -157,10 +157,7 @@ Future<void> _showAboutSheet(
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              child: FButton(
-                onPress: close,
-                child: const Text('知道了'),
-              ),
+              child: FButton(onPress: close, child: const Text('知道了')),
             ),
           ],
         ),

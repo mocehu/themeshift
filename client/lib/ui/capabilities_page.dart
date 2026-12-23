@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
 import '../core/models.dart';
+import '../core/strategy_sync.dart';
 import '../core/theme_shift_controller.dart';
 import 'widgets/forui_common.dart';
 
@@ -29,15 +30,81 @@ class _CapabilitiesPageState extends State<CapabilitiesPage> {
   Widget build(BuildContext context) {
     final theme = context.theme;
     final catalog = widget.controller.catalog;
+    final controller = widget.controller;
+    final strategy = controller.strategy;
     return PageScroll(
       controller: _scrollController,
       children: [
         const PageHeading(
           eyebrow: 'LOCAL ENGINE CAPABILITIES',
           title: '平台能力',
-          subtitle: '当前内置的离线转换引擎与支持方向。没有账号，也没有远程服务。',
+          subtitle: '查看当前生效的移植策略、内置转换引擎与支持方向。',
         ),
         const SizedBox(height: 12),
+        FCard(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const Icon(FLucideIcons.cloudDownload),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('移植策略', style: theme.typography.display.xs),
+                          const SizedBox(height: 2),
+                          Text(
+                            '策略版本 ${strategy.version}',
+                            style: theme.typography.body.xs,
+                          ),
+                        ],
+                      ),
+                    ),
+                    FBadge(
+                      variant: FBadgeVariant.secondary,
+                      child: Text(strategy.origin.label),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '移植匹配规则独立于应用版本发布。应用会在启动时及点击按钮后通过 HTTPS 获取最新策略，校验通过后用于下一个任务，无需重新安装应用。',
+                  style: theme.typography.body.xs,
+                ),
+                const SizedBox(height: 12),
+                FButton(
+                  key: const Key('strategy_sync_button'),
+                  onPress: controller.checkingStrategy
+                      ? null
+                      : controller.syncStrategy,
+                  prefix: controller.checkingStrategy
+                      ? const FCircularProgress(
+                          size: FCircularProgressSizeVariant.sm,
+                        )
+                      : const Icon(FLucideIcons.refreshCw, size: 16),
+                  child: Text(
+                    controller.checkingStrategy ? '正在检查更新…' : '检查策略更新',
+                  ),
+                ),
+                if (controller.strategyMessage != null) ...[
+                  const SizedBox(height: 10),
+                  InfoPanel(
+                    message: controller.strategyMessage!,
+                    destructive: controller.strategyMessageIsError,
+                    icon: controller.strategyMessageIsError
+                        ? FLucideIcons.circleAlert
+                        : FLucideIcons.cloudCheck,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
         FCard(
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -51,13 +118,13 @@ class _CapabilitiesPageState extends State<CapabilitiesPage> {
                     children: [
                       Text('本地转换引擎', style: theme.typography.display.xs),
                       const SizedBox(height: 2),
-                      Text('无需联网，文件不离开设备', style: theme.typography.body.xs),
+                      Text('转换与文件处理全部在设备上完成', style: theme.typography.body.xs),
                     ],
                   ),
                 ),
                 FBadge(
                   variant: FBadgeVariant.secondary,
-                  child: const Text('离线可用'),
+                  child: const Text('离线转换'),
                 ),
               ],
             ),
@@ -141,7 +208,7 @@ class _CapabilitiesPageState extends State<CapabilitiesPage> {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  '归档在读取前检查路径安全、条目数量、压缩比与解压大小；单个图标先检查尺寸再解码。所有平台知识来自随应用内置的映射数据，不展示未实现的品牌或反向方向。',
+                  '归档在读取前检查路径安全、条目数量、压缩比与解压大小；单个图标先检查尺寸再解码。应用内置一份移植策略作为离线回退，云端同步只更新包名匹配规则，转换引擎与支持方向随应用版本提供。',
                   style: theme.typography.body.xs,
                 ),
               ],

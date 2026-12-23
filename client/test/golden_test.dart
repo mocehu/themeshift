@@ -161,6 +161,7 @@ void main() {
       gateway: gateway,
       mapping: mapping,
       mappingJson: mappingJson,
+      autoSyncStrategy: false,
       jobIdGenerator: () => 'demo0001-0000000000000000',
       now: () => DateTime(2026, 12, 22, 16, 30),
     );

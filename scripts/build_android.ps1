@@ -78,7 +78,11 @@ if (-not (Test-Path -LiteralPath $apk)) {
     throw "构建完成但找不到 APK：$apk"
 }
 if (-not $OutputPath) {
-    $OutputPath = Join-Path $root "dist\ThemeShift-Android-1.2.0.apk"
+    $pubspec = Get-Content -LiteralPath (Join-Path $root "client\pubspec.yaml") -Raw
+    if ($pubspec -notmatch '(?m)^version:\s*([0-9]+\.[0-9]+\.[0-9]+)') {
+        throw "无法从 client/pubspec.yaml 读取版本号。"
+    }
+    $OutputPath = Join-Path $root "dist\ThemeShift-Android-$($Matches[1]).apk"
 }
 $outDir = Split-Path -Parent $OutputPath
 if ($outDir) { New-Item -ItemType Directory -Force -Path $outDir | Out-Null }

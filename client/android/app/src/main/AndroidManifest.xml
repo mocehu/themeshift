@@ -1,4 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Only the strategy manifest and JSON are downloaded. Theme files are
+         never uploaded and all conversion still runs on-device. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="ThemeShift"
         android:name="${applicationName}"
@@ -31,8 +34,6 @@
             android:name="flutterEmbedding"
             android:value="2" />
     </application>
-    <!-- No INTERNET permission is requested: the release app is fully offline.
-         The debug manifest adds INTERNET only for the Flutter tool's VM service. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.VIEW" />

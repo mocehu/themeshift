@@ -8,7 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- Offline Flutter Android client (`client/`) with a pure-Dart local conversion engine: MTZ reading, package mapping, icon normalization, HNT packaging, preview rendering, self-verification, local job history and share/export. No server or `INTERNET` permission is required.
+- Flutter Android client (`client/`) with a pure-Dart local conversion engine: MTZ reading, package mapping, icon normalization, HNT packaging, preview rendering, self-verification, local job history and share/export.
+- Cloud-synced Flutter migration strategies (client 1.3.0): `strategy/manifest.json` and `strategy/xiaomi_to_honor.json` are published in the repository, and the client checks them over HTTPS at launch or on demand, verifies size, SHA-256 and the Xiaomi→HONOR direction, caches the result, and applies it to the next job without reinstalling the app. `scripts/publish_strategy.ps1` publishes a new version; the bundled strategy remains the offline fallback. The release APK requests `INTERNET` only for this HTTPS strategy sync; theme files are never uploaded.
 - Deterministic archive output (stable timestamps and ordering).
 - External data directory override via `--data-dir` / `THEMESHIFT_DATA`.
 - Unit and end-to-end test suite built on the standard library.
